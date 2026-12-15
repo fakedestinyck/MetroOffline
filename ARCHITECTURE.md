@@ -13,3 +13,11 @@
 ## 窗口与姿态
 
 实测 macOS 27.3 arm64、Xcode 27.2 (27B52)、Apple Swift 6.4.2、iOS 27.2 SDK。SwiftUICore.swiftinterface 显示 ReservedRegion 从 27.1 起可用，包含 frame、margins、isActive。按 [Apple Duo 布局指南](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo) 在 GeometryProxy 坐标下查询 division 和 occlusion，折痕激活时沿实际矩形切割。外屏使用可拖拽面板，宽屏左图右表，部分折叠保留空白区域。窗口伸缩只重排，不重建查询、地图相机或输入。测试可注入几何，原生路径与注入路径分别记录。地图使用 Canvas、网格索引和分级站标，不依赖在线瓦片。
+
+## 包和更新协议（实现）
+
+根目录 Swift Package 以独立 target 导出各模块。MetroStore.CityStore 在只读 GRDB DatabaseQueue 内一次性装载，返回值中不带 SQLite 连接；stationStops、occurrences、outgoing、incoming、frequencies 都是连续 CSR。UserStore 在独立目录数据库 profiles 表按 city_id 编解码 UserProfile。收藏和常用地持久化 stable_id。步行覆盖键是来源站码、目标站码和两个行车轴，因排序变化不会失效。站名、英文、全拼、首字母和别名在装载时标准化，最近站用 WGS-84 大圆距离。两个同名不同地点带线路限定。
+
+包的静态目录有 manifest.json、城市 ID 加 .metro。后者为单行 UTF-8 JSON、一个 LF、LZFSE 数据。Ed25519 签名输入为 UTF-8 编码的 metro-v1|cityID|version|size|packedSize|sha256|packedSHA256，整数为十进制，摘要为小写十六进制。公钥按行用 Base64 编码。签名绑定城市、格式、单调版本和压缩前后两组尺寸与摘要；不能使用包内自报的密钥。先验签与验证压缩包，再限长解压、核验库摘要、PRAGMA quick_check、外键、交路与可达性。内置库直接核验同一签名中的 SQLite 摘要。
+
+PackManager actor 串行安装。Packs/<城市>/current 和 previous 各持有一份清单和城市库。首次安装在同卷移动完整目录，后续 replaceItemAt 保留备份，临时目录中的失败不影响活动库。启动先验活动库，损坏时恢复上一健康版本，再退到应用内签名基线。停用旧快照只释放内存，用户数据库不参与替换。镜像同步只接受 HTTPS 且单独比对公告清单与归档头。导入本地归档复用完整验签、反降级和自检流程。

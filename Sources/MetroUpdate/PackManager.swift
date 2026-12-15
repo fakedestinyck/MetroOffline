@@ -1,0 +1,139 @@
+import CryptoKit
+import Foundation
+import MetroCore
+import MetroStore
+import os
+
+public struct ActivePack: Sendable {
+    public enum Origin: Sendable { case bundled, installed, recovered }
+    public let graph: TransitGraphSnapshot
+    public let file: URL
+    public let origin: Origin
+}
+
+/// One signed directory per version keeps the manifest and SQLite bytes in a single atomic swap.
+public actor PackManager {
+    private let root: URL
+    private let baseline: URL
+    private let trust: [Curve25519.Signing.PublicKey]
+    private let files = FileManager.default
+    private let log = Logger(subsystem: "MetroOffline", category: "Packages")
+
+    public init(directory: URL, baseline: URL, publicKeys: String) throws {
+        root = directory.appending(path: "Packs")
+        self.baseline = baseline
+        trust = try publicKeys.split(whereSeparator: \.isWhitespace).map {
+            guard let data = Data(base64Encoded: String($0)) else { throw UpdateError.invalidSignature }
+            return try Curve25519.Signing.PublicKey(rawRepresentation: data)
+        }
+    }
+
+    private func verified(_ data: Data, city: String? = nil) throws -> Manifest {
+        let manifest = try JSONDecoder().decode(Manifest.self, from: data)
+        try manifest.authenticate(trust: trust)
+        if let city, manifest.cityID != city { throw UpdateError.wrongCity }
+        return manifest
+    }
+
+    private func open(_ folder: URL, city: String, origin: ActivePack.Origin) throws -> ActivePack {
+        let manifest = try verified(Data(contentsOf: folder.appending(path: "manifest.json")), city: city)
+        let file = folder.appending(path: "city_\(city).sqlite")
+        try manifest.verify(Data(contentsOf: file, options: .mappedIfSafe))
+        let graph = try CityStore.load(file, checkIntegrity: true)
+        guard graph.cityID == city, graph.version == manifest.version else { throw UpdateError.incompatible }
+        return ActivePack(graph: graph, file: file, origin: origin)
+    }
+
+    public func cities() throws -> [String] {
+        let bundled = try verified(Data(contentsOf: baseline.appending(path: "manifest.json")))
+        var cities = [bundled.cityID]
+        if files.fileExists(atPath: root.path) {
+            for name in try files.contentsOfDirectory(atPath: root.path).sorted() where name != bundled.cityID {
+                let folder = root.appending(path: name).appending(path: "current")
+                if (try? verified(Data(contentsOf: folder.appending(path: "manifest.json")), city: name)) != nil {
+                    cities.append(name)
+                }
+            }
+        }
+        return cities
+    }
+
+    public func load(city: String) throws -> ActivePack {
+        let directory = root.appending(path: city)
+        let current = directory.appending(path: "current")
+        let previous = directory.appending(path: "previous")
+        if files.fileExists(atPath: current.path) {
+            do {
+                let active = try open(current, city: city, origin: .installed)
+                if let builtIn = try? verified(Data(contentsOf: baseline.appending(path: "manifest.json")), city: city),
+                   active.graph.version < builtIn.version {
+                    return try open(baseline, city: city, origin: .bundled)
+                }
+                return active
+            } catch {
+                log.error("Failed to verify installed city. Restoring a trusted copy. \(error.localizedDescription)")
+            }
+        }
+        if files.fileExists(atPath: previous.path), let healthy = try? open(previous, city: city, origin: .recovered) {
+            do {
+                try replace(current, with: previous, backup: false)
+                return try open(current, city: city, origin: .recovered)
+            } catch {
+                log.error("Rollback swap failed. Reading backup directly. \(error.localizedDescription)")
+                return healthy
+            }
+        }
+        return try open(baseline, city: city, origin: files.fileExists(atPath: current.path) ? .recovered : .bundled)
+    }
+
+    private func replace(_ destination: URL, with staged: URL, backup: Bool) throws {
+        if files.fileExists(atPath: destination.path) {
+            _ = try files.replaceItemAt(destination, withItemAt: staged, backupItemName: backup ? "previous" : nil,
+                                        options: backup ? [.withoutDeletingBackupItem, .usingNewMetadataOnly] : [.usingNewMetadataOnly])
+        } else {
+            try files.moveItem(at: staged, to: destination)
+        }
+    }
+
+    public func install(file: URL) throws -> ActivePack {
+        try install(Data(contentsOf: file, options: .mappedIfSafe))
+    }
+
+    public func install(_ archive: Data, expected: Manifest? = nil) throws -> ActivePack {
+        guard let end = archive.prefix(8192).firstIndex(of: 10) else { throw UpdateError.incompatible }
+        let header = archive.prefix(upTo: end)
+        let manifest = try verified(header)
+        if let expected, manifest != expected { throw UpdateError.checksum }
+        let city = manifest.cityID
+        let directory = root.appending(path: city)
+        let current = directory.appending(path: "current")
+        if let old = try? load(city: city), old.graph.version >= manifest.version { throw UpdateError.oldVersion }
+        let bytes = try manifest.unpack(Data(archive.dropFirst(header.count + 1)))
+        let staged = directory.appending(path: UUID().uuidString)
+        try files.createDirectory(at: staged, withIntermediateDirectories: true)
+        defer { if files.fileExists(atPath: staged.path) { try? files.removeItem(at: staged) } }
+        try header.write(to: staged.appending(path: "manifest.json"))
+        try bytes.write(to: staged.appending(path: "city_\(city).sqlite"))
+        _ = try open(staged, city: city, origin: .installed)
+        try replace(current, with: staged, backup: true)
+        do {
+            return try open(current, city: city, origin: .installed)
+        } catch {
+            _ = try load(city: city)
+            throw error
+        }
+    }
+
+    /// Network access is restricted to the mirror explicitly configured in package settings.
+    public func update(city: String, mirror: URL, version: Int) async throws -> ActivePack? {
+        guard mirror.scheme == "https", mirror.host != nil else { throw UpdateError.untrustedURL }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let (json, _) = try await session.data(from: mirror.appending(path: "manifest.json"))
+        let manifest = try verified(json, city: city)
+        guard manifest.version > version else { return nil }
+        let (archive, _) = try await session.data(from: mirror.appending(path: city + ".metro"))
+        try Task.checkCancellation()
+        return try install(archive, expected: manifest)
+    }
+}
