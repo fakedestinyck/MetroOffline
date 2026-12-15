@@ -7,6 +7,7 @@ import os
 #if DEBUG
 /// Enabled only by the offline acceptance runner. Record attempts, then fail before DNS.
 private final class OfflineAudit: URLProtocol {
+    static let attempts = OSAllocatedUnfairLock(initialState: 0)
     static let marker = ProcessInfo.processInfo.environment["METRO_OFFLINE_AUDIT"].map {
         URL.cachesDirectory.appending(path: "metro-offline-" + $0)
     }
@@ -15,7 +16,9 @@ private final class OfflineAudit: URLProtocol {
     }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        FileManager.default.createFile(atPath: Self.marker!.appendingPathExtension("attempt").path, contents: nil)
+        let count = Self.attempts.withLock { $0 += 1; return $0 }
+        FileManager.default.createFile(atPath: Self.marker!.appendingPathExtension("attempt").path,
+                                       contents: Data(String(count).utf8))
         client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
     }
     override func stopLoading() {}
@@ -148,20 +151,70 @@ public actor PackManager {
         }
     }
 
-    /// Network access is restricted to the mirror explicitly configured in package settings.
     public func update(city: String, mirror: URL, version: Int) async throws -> ActivePack? {
-        guard mirror.scheme == "https", mirror.host != nil else { throw UpdateError.untrustedURL }
+        try await update(city: city, mirrors: [mirror], version: version)
+    }
+
+    public func update(city: String, mirrors: [URL], version: Int) async throws -> ActivePack? {
         let configuration = URLSessionConfiguration.ephemeral
         #if DEBUG
         if OfflineAudit.marker != nil { configuration.protocolClasses = [OfflineAudit.self] }
         #endif
-        let session = URLSession(configuration: configuration)
+        return try await update(city: city, mirrors: mirrors, version: version, configuration: configuration)
+    }
+
+    func update(city: String, mirrors: [URL], version: Int,
+                configuration: URLSessionConfiguration) async throws -> ActivePack? {
+        guard !mirrors.isEmpty, mirrors.allSatisfy({
+            $0.scheme?.lowercased() == "https" && $0.host?.isEmpty == false &&
+            $0.user == nil && $0.password == nil && $0.query == nil && $0.fragment == nil
+        }) else { throw UpdateError.untrustedURL }
+
+        configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForResource = 25
+        let session = URLSession(configuration: configuration, delegate: HTTPSRedirects(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        let (json, _) = try await session.data(from: mirror.appending(path: "manifest.json"))
-        let manifest = try verified(json, city: city)
-        guard manifest.version > version else { return nil }
-        let (archive, _) = try await session.data(from: mirror.appending(path: city + ".metro"))
-        try Task.checkCancellation()
-        return try install(archive, expected: manifest)
+
+        func fetch(_ url: URL) async throws -> Data {
+            let (data, response) = try await session.data(from: url)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                throw URLError(.badServerResponse)
+            }
+            return data
+        }
+
+        var seen = Set<URL>()
+        var lastError: Error?
+        var checked = false
+        var newer = false
+        for directory in mirrors {
+            let index = directory.appending(path: "manifest.json")
+            guard seen.insert(index).inserted else { continue }
+            try Task.checkCancellation()
+            do {
+                let manifest = try verified(await fetch(index), city: city)
+                checked = true
+                // A lagging mirror must not hide an update available on a later one.
+                guard manifest.version > version else { continue }
+                newer = true
+                let archive = try await fetch(directory.appending(path: city + ".metro"))
+                try Task.checkCancellation()
+                return try install(archive, expected: manifest)
+            } catch {
+                try Task.checkCancellation()
+                if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
+                lastError = error
+            }
+        }
+        if let lastError, !checked || newer { throw lastError }
+        return nil
+    }
+}
+
+private final class HTTPSRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        request.url?.scheme?.lowercased() == "https" ? request : nil
     }
 }

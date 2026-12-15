@@ -31,13 +31,196 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         button(field).tap()
         let input = app.textFields["stationQuery"]
         XCTAssertTrue(input.exists || input.waitForExistence(timeout: 5))
+        // Browsing focuses the query on entry. Re-tapping it opens the system edit menu.
+        if field != "lookup" && field != "explore" { input.tap() }
         input.typeText(initials)
         let result = button("station.cn-shanghai-" + station)
+        if !result.wait(for: \.isHittable, toEqual: true, timeout: 4) {
+            capture("blocked-result")
+            XCTFail("结果未进入可点区域 " + station)
+        }
+        if pose == "tabletop" && field == "lookup" {
+            capture("tabletop-search")
+            XCTAssertLessThanOrEqual(result.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        }
         result.tap()
         XCTAssertTrue(!input.exists || input.waitForNonExistence(timeout: 5))
         // On iPad the separate system keyboard can still be dismissing after the field is gone.
         if UIDevice.current.userInterfaceIdiom == .pad {
             XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        }
+    }
+
+    @MainActor private func findRow(_ id: String, in panel: String) -> XCUIElement {
+        let list = app.scrollViews[panel]
+        let row = app.buttons[id].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        let bounds = list.frame
+        for _ in 0..<20 {
+            let distance = row.exists ? row.frame.midY - bounds.midY : bounds.height
+            if abs(distance) < bounds.height * 0.44 && row.isHittable { return row }
+            let offset = min(abs(distance), bounds.height * 0.68)
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.42, dy: distance > 0 ? 0.84 : 0.16))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance > 0 ? -offset : offset)),
+                        withVelocity: .fast, thenHoldForDuration: 0.35)
+        }
+        XCTFail("未找到可点按的 \(id)")
+        return row
+    }
+
+    @MainActor private func tapSouthShaanxiRoad() {
+        // The station is just below the center of the Shanghai overview, at any zoom.
+        let map = app.otherElements["transitMap"]
+        let zoom = Double((map.value as! String).filter(\.isNumber))!
+        map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .withOffset(CGVector(dx: -0.00119 * zoom, dy: 0.00621 * zoom)).tap()
+    }
+
+    @MainActor func testMeetupLinePicker() {
+        start()
+        button("mode.双人约见").tap()
+        button("field.A 工位").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pickerTarget"].label.contains("A 工位"))
+        XCTAssertTrue(app.staticTexts["按线路选站"].exists)
+        XCTAssertTrue(button("hub.cn-shanghai-longyang-road").isHittable)
+        capture("picker-empty")
+        findRow("searchLine.13", in: "searchResults").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pickerTarget"].label.contains("A 工位"))
+        capture("picker-line")
+        let station = findRow("lineStop.zkl", in: "inspector")
+        capture("picker-zhongke")
+        station.tap()
+        capture("picker-line-result")
+        XCTAssertTrue(button("field.A 工位").label.contains("中科路"))
+        XCTAssertTrue(button("mode.双人约见").isSelected)
+        XCTAssertFalse(app.textFields["stationQuery"].exists)
+    }
+
+    @MainActor func testMeetupMapPicker() {
+        start()
+        button("mode.双人约见").tap()
+        button("field.B 工位").tap()
+        tapSouthShaanxiRoad()
+        XCTAssertTrue(button("field.B 工位").label.contains("陕西南路"))
+        XCTAssertTrue(button("mode.双人约见").isSelected)
+        capture("picker-map-result")
+    }
+
+    @MainActor func testLineMapSelection() {
+        start()
+        button("origin").tap()
+        button("searchLine.13").tap()
+        button("lineStop.jyl").tap()
+        XCTAssertTrue(button("origin").label.contains("金运路"))
+        button("destination").tap()
+        button("searchLine.13").tap()
+        let map = app.otherElements["transitMap"]
+        XCTAssertTrue(map.label.contains("13号线"))
+        // Project Madang Road relative to the fitted line, allowing for the map controls.
+        let zoom = Double((map.value as! String).filter(\.isNumber))!
+        let inset = (map.frame.width - 0.5142 * zoom) / 2
+        let shift = map.frame.height >= 206 ? min(16, max(0, 57 - inset)) : 0
+        map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .withOffset(CGVector(dx: -0.0096 * zoom - shift, dy: 12 + 0.0003 * zoom)).tap()
+        XCTAssertTrue(button("destination").label.contains("马当路"))
+        XCTAssertTrue(button("origin").label.contains("金运路"))
+        XCTAssertFalse(app.scrollViews["inspector"].exists)
+    }
+
+    @MainActor func testWeekendCrossCity() {
+        start()
+        button("calendar").tap()
+        button("节假日").tap()
+        choose("origin", "hangzhonglu", "hangzhong-road")
+        choose("destination", "dsh", "dishui-lake")
+        let entry = app.otherElements["entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertTrue(entry.label.contains("20:58"))
+        capture("weekend-hangzhong")
+        button("calendar").tap()
+        button("周六延时").tap()
+        choose("origin", "xicen", "xicen")
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertTrue(entry.label.contains("20:09"))
+        capture("saturday-xicen")
+    }
+
+    @MainActor func testMeetupStationAssignment() {
+        start()
+        button("mode.双人约见").tap()
+        tapSouthShaanxiRoad()
+        XCTAssertTrue(app.otherElements["detail.sxnl"].waitForExistence(timeout: 5))
+        XCTAssertTrue(button("assign.A 工位").isHittable)
+        XCTAssertFalse(app.buttons["setOrigin"].exists)
+        capture("meetup-detail")
+        button("meetupAssignment").tap()
+        for field in ["A 工位", "A 住家", "B 工位", "B 住家"] {
+            XCTAssertTrue(button("设为 " + field).exists)
+        }
+        button("设为 B 住家").tap()
+        XCTAssertTrue(button("field.B 住家").label.contains("陕西南路"))
+        XCTAssertTrue(button("mode.双人约见").isSelected)
+        capture("meetup-assigned")
+    }
+
+    @MainActor func testNestedPickerDetails() {
+        start()
+        button("mode.双人约见").tap()
+        button("editDinner").tap()
+        button("field.A 住家").tap()
+        findRow("searchLine.13", in: "searchResults").tap()
+        button("stationInfo.cn-shanghai-jinyun-road").tap()
+        let assign = button("assign.A 住家")
+        XCTAssertEqual(assign.label, "填入「A 住家」")
+        XCTAssertTrue(assign.isHittable)
+        XCTAssertFalse(app.buttons["meetupAssignment"].exists)
+        capture("picker-detail")
+        assign.tap()
+        XCTAssertTrue(button("field.A 住家").label.contains("金运路"))
+        XCTAssertTrue(app.staticTexts["约见安排"].exists)
+        button("back").tap()
+        XCTAssertTrue(button("mode.双人约见").isSelected)
+        choose("explore", "jas", "jing-an-temple")
+        button("assign.A 工位").tap()
+        XCTAssertTrue(button("field.A 工位").label.contains("静安寺"))
+        XCTAssertTrue(button("field.A 住家").label.contains("金运路"))
+        XCTAssertTrue(button("mode.双人约见").isSelected)
+    }
+
+    @MainActor func testHomeAndSettingsPickers() {
+        start()
+        button("homeward").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pickerTarget"].label.contains("回家车站"))
+        let hubs = app.scrollViews["transferHubs"]
+        let temple = app.buttons["hub.cn-shanghai-jing-an-temple"]
+        for _ in 0..<8 {
+            if temple.exists && temple.isHittable { break }
+            hubs.swipeLeft(velocity: .fast)
+        }
+        XCTAssertTrue(temple.isHittable)
+        XCTAssertLessThanOrEqual(temple.frame.maxX, hubs.frame.maxX + 1)
+        capture("picker-hubs")
+        temple.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["pickerTarget"].label.contains("起点"))
+        button("cancelSearch").tap()
+        XCTAssertTrue(button("destination").label.contains("静安寺"))
+        button("settings").tap()
+        button("set.我的工位").tap()
+        XCTAssertTrue(button("station.cn-shanghai-jing-an-temple").exists)
+        findRow("searchLine.13", in: "searchResults").tap()
+        button("lineStop.jyl").tap()
+        XCTAssertTrue(button("set.我的工位").label.contains("金运路"))
+        button("set.我的住家").tap()
+        findRow("searchLine.13", in: "searchResults").tap()
+        button("stationInfo.cn-shanghai-west-jinshajiang-road").tap()
+        button("assign.我的住家").tap()
+        XCTAssertTrue(button("set.我的住家").label.contains("金沙江西路"))
+        button("back").tap()
+        for (key, name, action) in [("jyl", "jinyun-road", "移除工位"), ("jsjxl", "west-jinshajiang-road", "移除住家")] {
+            choose("explore", key, name)
+            button("roleMenu").tap()
+            button(action).tap()
+            button("back").tap()
         }
     }
 
@@ -422,6 +605,7 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         button("destination").tap()
         let input = app.textFields["stationQuery"]
         XCTAssertTrue(input.waitForExistence(timeout: 4))
+        input.tap()
         input.typeText("shang")
         if pose != nil { turn("outer") }
         XCTAssertEqual(input.value as? String, "shang")
@@ -457,11 +641,22 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
                           "Run separately with simulator_checks.py in Debug.")
         start()
         button("settings").tap()
-        let mirror = app.textFields["mirrorURL"]
-        mirror.tap()
-        let address = "https://metro.invalid"
-        mirror.typeText(address + "\n")
-        button("checkUpdate").tap()
+        let mirror = app.descendants(matching: .any)["mirrorURL"].firstMatch
+        let end = mirror.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.85))
+        end.tap()
+        if let previous = mirror.value as? String, previous.contains(".invalid") {
+            mirror.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
+        }
+        let address = "https://metro.invalid\nhttps://backup.invalid"
+        mirror.typeText(address)
+        button("finishMirrors").tap()
+        start()
+        button("settings").tap()
+        XCTAssertEqual(mirror.value as? String, address)
+        let check = button("checkUpdate")
+        reveal(check, in: app.scrollViews["inspector"])
+        capture("mirrors")
+        check.tap()
         let status = app.staticTexts["updateStatus"]
         XCTAssertTrue(status.waitForExistence(timeout: 4))
         XCTAssertTrue(status.label.contains("当前离线"))
@@ -469,8 +664,10 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         XCTAssertTrue(app.scrollViews["inspector"].frame.contains(status.frame))
         XCTAssertTrue(button("checkUpdate").isHittable && button("importPack").isHittable)
         capture("offline-update")
-        mirror.tap()
-        mirror.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: address.count) + "\n")
+        end.tap()
+        mirror.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: address.count))
+        button("finishMirrors").tap()
+        XCTAssertFalse(button("checkUpdate").isEnabled)
         button("back").tap()
         railway()
     }

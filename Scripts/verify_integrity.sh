@@ -70,6 +70,8 @@ if [[ $# -gt 0 ]]; then
     out=$(mktemp -d .audit/offline.XXXXXX)
     python3 Scripts/simulator_checks.py "$1" "$out/control" testUpdateOffline
     python3 Scripts/simulator_checks.py "$1" "$out/core" testConfidence testHomeward testMapStationAndLine \
-        testNearby testSheetAndZoom testOrdinaryRoute testStation testOuter testMeetup testRotateStation testRailway
+        testNearby testSheetAndZoom testOrdinaryRoute testStation testOuter testMeetup testRotateStation testRailway \
+        testMeetupLinePicker testMeetupMapPicker testMeetupStationAssignment testNestedPickerDetails \
+        testHomeAndSettingsPickers testLineMapSelection testWeekendCrossCity
     echo "Simulator offline reports in $out"
 fi

@@ -56,6 +56,9 @@ public struct MapLayout: Sendable {
     public let points: [CGPoint]
     public let tracks: [Track]
     let hubOrder: [Int]
+    public var transferHubs: [Station] {
+        hubOrder.prefix(20).prefix { graph.stationStops[$0].count > 1 }.map { graph.stations[$0] }
+    }
     let termini: Set<Int>
     let outside: [Int: Transfer]
     private let grid: [Int: [MapHit]]

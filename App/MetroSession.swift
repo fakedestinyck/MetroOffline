@@ -95,6 +95,13 @@ nonisolated struct PlanInput: Equatable, Sendable {
     var camera = MapCamera()
     var stack: [Page] = []
     var page: Page? { stack.last }
+    var activeField: Field? {
+        for case .search(let field) in stack.reversed() where field != .explore { return field }
+        return nil
+    }
+    var meetupSlots: [(field: Field, station: Int?)] {
+        [(.workA, a.work), (.homeA, a.home), (.workB, b.work), (.homeB, b.home)]
+    }
     var draft = ""
     var sheet = 1
     var selection = 0
@@ -110,6 +117,9 @@ nonisolated struct PlanInput: Equatable, Sendable {
     private var completedPlan: PlanInput?
     var mirror: String {
         didSet { UserDefaults.standard.set(mirror, forKey: "mirror." + graph.cityID) }
+    }
+    var mirrorDirectories: [String] {
+        mirror.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
     var automatic: Bool {
         didSet { UserDefaults.standard.set(automatic, forKey: "auto." + graph.cityID) }
@@ -244,21 +254,33 @@ nonisolated struct PlanInput: Equatable, Sendable {
     func show(_ hit: MapHit) {
         switch hit {
         case .station(let id):
-            if case .search(let field) = page { choose(id, for: field) }
-            else { stack.append(.station(id)) }
-        case .line(let id): stack.append(.line(id))
+            if let activeField { choose(id, for: activeField) }
+            else { showDetails(id) }
+        case .line(let id):
+            stack.append(.line(id))
+            camera = MapCamera()
         }
+    }
+
+    func showDetails(_ id: Int) {
+        if page == .search(.explore) { stack.removeLast() }
+        stack.append(.station(id))
         camera = MapCamera()
     }
 
     func choose(_ id: Int, for field: Field) {
-        if case .search = page { stack.removeLast() }
-        switch field {
-        case .explore: show(.station(id))
-        case .origin, .destination:
-            if mode == .meetup { mode = .last }
-            if field == .origin { origin = id } else { destination = id }
+        // Preserve the form that launched this picker, including a nested settings editor.
+        if let start = stack.lastIndex(of: .search(field)) {
+            stack.removeSubrange(start...)
+        } else if let dinner = stack.lastIndex(of: .dinner) {
+            stack.removeSubrange((dinner + 1)...)
+        } else {
             stack.removeAll()
+        }
+        switch field {
+        case .explore: showDetails(id)
+        case .origin, .destination:
+            if field == .origin { origin = id } else { destination = id }
             sheet = 1
         case .workA: a.work = id
         case .homeA: a.home = id

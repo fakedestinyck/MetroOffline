@@ -265,9 +265,11 @@ struct LineGrid: View {
     let width: CGFloat
 
     var body: some View {
-        let columns = type.isAccessibilitySize ? 1 : max(2, Int(width/(type <= .large ? 61 : 86)))
+        let capacity = type.isAccessibilitySize ? 1 : max(2, Int(width/(type <= .large ? 61 : 86)))
         let rows = lines.filter { $0.name.hasSuffix("号线") }
         let longer = lines.filter { !$0.name.hasSuffix("号线") }
+        let rowCount = max(1, (rows.count + capacity - 1) / capacity)
+        let columns = model.activeField == nil ? capacity : max(1, (rows.count + rowCount - 1) / rowCount)
         VStack(alignment: .leading, spacing: 2) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: columns), spacing: 1) {
                 ForEach(rows) { line in button(line) }
@@ -282,7 +284,7 @@ struct LineGrid: View {
         Button { model.show(.line(line.id)) } label: {
             LineBadge(line).frame(maxWidth: .infinity, minHeight: 35).contentShape(Rectangle())
         }
-        .accessibilityIdentifier("line." + line.code)
+        .accessibilityIdentifier((model.activeField == nil ? "line." : "searchLine.") + line.code)
     }
 }
 

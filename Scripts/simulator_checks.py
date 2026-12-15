@@ -77,9 +77,10 @@ if audit and not code:
                                     "org.metrooffline.MetroOffline", "data"], text=True).strip()
     stamp = Path(data) / "Library/Caches" / ("metro-offline-" + token)
     armed = stamp.with_suffix(".armed").exists()
-    request = stamp.with_suffix(".attempt").exists()
-    report = f"Offline audit armed={armed} HTTP(S) attempted={request}"
+    marker = stamp.with_suffix(".attempt")
+    attempts = int(marker.read_text()) if marker.exists() else 0
+    report = f"Offline audit armed={armed} HTTP(S) attempted={attempts > 0} count={attempts}"
     print(report)
     (folder / "offline.log").write_text(report + "\n")
-    failed |= not armed or request != (args.tests == ["testUpdateOffline"])
+    failed |= not armed or attempts != (2 if args.tests == ["testUpdateOffline"] else 0)
 sys.exit(code or int(failed))

@@ -13,3 +13,4 @@ __pycache__/
 *.pem
 DataPipeline/cache/
 dist/
+Configuration/Signing.local.xcconfig

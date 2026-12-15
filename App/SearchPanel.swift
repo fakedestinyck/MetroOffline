@@ -37,9 +37,30 @@ import MetroMapUI
     }
 }
 
+struct PickerHint: View {
+    let field: Field
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body: some View {
+        let layout = type >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) :
+            AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Text("正在选择 " + field.rawValue).font(.subheadline.bold()).foregroundStyle(Color.action)
+            Text(type.isAccessibilitySize ? "点站名或地图填入" : "点按列表或地图站点即可填入")
+                .font(.caption).foregroundStyle(Color.subInk)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pickerTarget")
+    }
+}
+
 struct SearchPanel: View {
     @Environment(MetroSession.self) var model
     let field: Field
+    let width: CGFloat
+    @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo: .caption) private var hubWidth: CGFloat = 90
     @FocusState private var editing: Bool
     @State private var nearby = Nearby()
 
@@ -49,10 +70,11 @@ struct SearchPanel: View {
         let stations = model.graph.search(query, profile: model.profile)
         let lines = model.graph.searchLines(query)
         VStack(spacing: 6) {
+            if let target = model.activeField { PickerHint(field: target) }
             HStack(spacing: 7) {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(Color.subInk)
-                    TextField("搜索\(field.rawValue) · 中文 / 拼音 / 英文", text: $m.draft)
+                    TextField(type.isAccessibilitySize ? "搜索车站" : "搜索\(field.rawValue) · 中文 / 拼音 / 英文", text: $m.draft)
                         .focused($editing).textInputAutocapitalization(.never)
                         .autocorrectionDisabled().submitLabel(.search)
                         .onSubmit {
@@ -69,22 +91,22 @@ struct SearchPanel: View {
                 Button("取消") { model.back() }.font(.step).foregroundStyle(Color.action)
                     .accessibilityIdentifier("cancelSearch")
             }
-            if query.isEmpty {
-                HStack {
-                    Button {
-                        editing = false
-                        nearby.request()
-                    } label: {
-                        Label("附近车站", systemImage: "location.fill").font(.caption.bold())
-                            .foregroundStyle(Color.action).padding(.vertical, 7)
-                    }
-                    .accessibilityIdentifier("nearby")
-                    if nearby.pending { ProgressView().controlSize(.small) }
-                    Spacer()
-                }
-            }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
+                    if query.isEmpty {
+                        HStack {
+                            Button {
+                                editing = false
+                                nearby.request()
+                            } label: {
+                                Label("附近车站", systemImage: "location.fill").font(.caption.bold())
+                                    .foregroundStyle(Color.action).padding(.vertical, 7)
+                            }
+                            .accessibilityIdentifier("nearby")
+                            if nearby.pending { ProgressView().controlSize(.small) }
+                            Spacer()
+                        }
+                    }
                     if query.isEmpty, let point = nearby.coordinate {
                         ForEach(model.graph.nearest(latitude: point.latitude, longitude: point.longitude), id: \.station.id) { item in
                             result(item.station, distance: item.meters)
@@ -97,19 +119,47 @@ struct SearchPanel: View {
                     if stations.isEmpty && lines.isEmpty {
                         Text("没有匹配的车站或线路").font(.step).foregroundStyle(Color.subInk).padding(.vertical)
                     }
-                    ForEach(lines) { line in
-                        Button { model.show(.line(line.id)) } label: {
-                            HStack {
-                                LineBadge(line)
-                                Spacer()
-                                Text("\(model.graph.stops.filter { $0.line == line.id }.count) 站")
-                                    .font(.caption).foregroundStyle(Color.subInk)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.faint)
+                    if query.isEmpty && model.activeField != nil {
+                        let hubs = model.map.transferHubs
+                        if stations.isEmpty && !hubs.isEmpty {
+                            let columns = max(1, Int(width / hubWidth))
+                            Text("换乘枢纽").font(.step)
+                            ScrollView(.horizontal) {
+                                LazyHGrid(rows: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                                    ForEach(hubs) { station in
+                                        Button { model.show(.station(station.id)) } label: {
+                                            Text(station.name).font(.caption.weight(.semibold))
+                                                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                                                .padding(.horizontal, 4).frame(minHeight: 36)
+                                                .containerRelativeFrame(.horizontal, count: columns, spacing: 6)
+                                                .surface(padding: 0, radius: 9)
+                                        }
+                                        .accessibilityIdentifier("hub." + station.key)
+                                    }
+                                }
+                                .scrollTargetLayout()
+                                .padding(.vertical, 6)
                             }
-                            .frame(minHeight: 42).contentShape(Rectangle())
+                            .scrollTargetBehavior(.viewAligned)
+                            .accessibilityIdentifier("transferHubs")
                         }
-                        .accessibilityIdentifier("searchLine." + line.code)
-                        Rule()
+                        Text("按线路选站").font(.step).padding(.vertical, 6)
+                        LineGrid(lines: lines, width: width)
+                    } else {
+                        ForEach(lines) { line in
+                            Button { model.show(.line(line.id)) } label: {
+                                HStack {
+                                    LineBadge(line)
+                                    Spacer()
+                                    Text("\(model.graph.stops.filter { $0.line == line.id }.count) 站")
+                                        .font(.caption).foregroundStyle(Color.subInk)
+                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.faint)
+                                }
+                                .frame(minHeight: 42).contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("searchLine." + line.code)
+                            Rule()
+                        }
                     }
                 }
             }
@@ -118,7 +168,7 @@ struct SearchPanel: View {
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
-        .onAppear { editing = true }
+        .onAppear { editing = field == .explore }
     }
 
     private func result(_ station: Station, distance: Int? = nil) -> some View {

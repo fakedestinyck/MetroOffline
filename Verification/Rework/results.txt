@@ -1,0 +1,413 @@
+MetroOffline · 2026-12-15 / 2026-12-16 · Asia/Shanghai
+Baseline 3776766    city cn-shanghai    2026121501 → 2026121503
+Selected console lines from the accepted runs. Paths below are repository relative.
+Counts include repeated device and posture checks. See README.md for initial failures and retests.
+
+## Environment
+27.3
+arm64
+Xcode 27.2
+Build version 27B52
+27.2
+Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+Target: arm64-apple-macosx27.3.0
+Python 3.9.6
+Python 3.12.13
+1.7.12
+installed by downloading from release page
+built with go1.26.1 compiler for darwin/arm64
+workflow check passed
+MetroOffline.xcodeproj/project.pbxproj: OK
+
+## DataPipeline/build.py · SQLite and manifest
+{"version": 2026121503, "lines": 21, "stations": 418, "stops": 532, "segments": 1024, "directed_transfers": 328, "service_patterns": 130, "pattern_stops": 2071, "frequencies": 165, "calendar_exceptions": 86, "notices": 9, "operator_overrides": [], "travel_sources": {"maglev": 2, "operator_last_delta": 12, "operator_plan": 1010}}
+schema identical
+calendar_exceptions 86 identical
+directed_transfers 328 identical
+frequencies 165 all other columns identical
+lines 21 identical
+metadata 1 all other columns identical
+notices 9 identical
+pattern_stops 2071 identical
+segments 1024 identical
+service_patterns 130 identical
+stations 418 identical
+stops 532 identical
+waterways 42 identical
+version (2026121501, 2026121503)
+changed 75 by category [(1, 54), (2, 3), (3, 18)]
+remaining NULLs [('41', 1, 5), ('41', 3, 3), ('51', 1, 1), ('7', 4, 1)]
+integrity ok foreign key violations 0
+sha256 4032b933dcbbf70c8be5a0e250edc60ff2589960ace254eab0aacdaa087b244d
+
+## Candidate before signing · Scripts/release_checks.sh
+✔ Test run with 35 tests in 8 suites passed after 0.741 seconds.
+
+## DataPipeline/sign.sh · signed upgrade from 2026121501 using StorageTests.signedDelivery
+cn-shanghai v2026121503 · 454656 → 121626 · 4032b933dcbbf70c8be5a0e250edc60ff2589960ace254eab0aacdaa087b244d
+✔ Test signedDelivery() passed after 0.018 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.018 seconds.
+
+## Candidate with the same bytes, including forward coverage check
+Verified weekday 1814400 one-second headway limits
+Verified extendedWeekday 1931700 one-second headway limits
+Verified extendedWeekend 1931700 one-second headway limits
+Verified weekend 1814400 one-second headway limits
+Verified weekday 418 destinations, 641419 reverse labels
+Verified extendedWeekday 418 destinations, 639205 reverse labels
+Verified extendedWeekend 418 destinations, 638168 reverse labels
+Verified weekend 418 destinations, 639980 reverse labels
+✔ Test run with 36 tests in 8 suites passed after 0.803 seconds.
+Build diagnostics    warnings=0    errors=0
+
+## Second candidate from the same snapshot · DataPipeline/candidate.py
+{"version": 2026121601, "changed": "false"}
+
+## Python 3.12.13
+Ran 12 tests in 0.522s
+OK
+
+## Scripts/verify_integrity.sh with iPhone 18 Pro · static checks and Python 3.9.6
+Checked 26 app/library files and 19 tools/tests
+lines 21
+stations 418
+stops 532
+segments 1024
+directed_transfers 328
+service_patterns 130
+pattern_stops 2071
+frequencies 165
+calendar_exceptions 86
+notices 9
+Covered 532 stops with incoming/outgoing segments and first/last service, 90 hubs, 286 directed pairs
+All 20 specified badge pairs match. No embedded station literals.
+Ran 12 tests in 0.556s
+OK
+Build diagnostics    warnings=0    errors=0
+
+## Swift Debug
+Meetup ms n=1 median 1039.712291 p95 1039.712291 max 1039.712291
+✔ Test tabletopKeyboard() passed after 1.905 seconds.
+✔ Test intervalSpanningWindows() passed after 0.643 seconds.
+✔ Test extendedBoundary(_:) with 2 test cases passed after 0.642 seconds.
+✔ Test averageOnlyIsNotALastTrainGuarantee() passed after 0.666 seconds.
+✔ Test coverageAcrossServiceTypes() passed after 0.642 seconds.
+✔ Test rejectTampering() passed after 0.642 seconds.
+✔ Test restoreAfterCorruption() passed after 0.642 seconds.
+✔ Test signedDelivery() passed after 0.642 seconds.
+✔ Test weekendAcrossShanghai(_:) with 2 test cases passed after 0.685 seconds.
+✔ Test orderedFallback() passed after 2.628 seconds.
+Routing depart(at: 64800, goal: MetroRouting.RouteGoal.fastest): 6 median 58.517916 p95 68.2045 max 68.2045 ms
+✔ Test exhaustedMirrorsKeepTheBaseline() passed after 0.022 seconds.
+✔ Test onlyHTTPSDirectories() passed after 0.001 seconds.
+SQLite → CSR ms, median 14.057792, min 6.591709
+Routing lastTrain: 6 median 65.188791 p95 80.135125 max 80.135125 ms
+✔ Test headwaysMatchForwardCoverage() passed after 2.259 seconds.
+✔ Test run with 49 tests in 10 suites passed after 4.141 seconds.
+
+## Swift Release
+✔ Test tabletopKeyboard() passed after 0.001 seconds.
+Canvas 2x 离线线路图 n=40 median 1.318 p95 1.626125 ms
+Canvas 2x 上海火车站 至 上海财经大学 n=40 median 0.342 p95 0.382625 ms
+Canvas 2x 南京西路 双人约见 n=40 median 0.440125 p95 0.498625 ms
+Dinner weekday 90m 388 options: 综合最优 南京西路 A17:57 见18:37 等0s 限22:33 | 双方最公平 世纪大道 A18:12 见18:50 等0s 限22:39 | 额外绕路最短 南京西路 A17:57 见18:37 等0s 限22:33 | 总通勤最短 南京西路 A17:57 见18:37 等0s 限22:33 | 等待时间最短 南京西路 A17:57 见18:37 等0s 限22:33 | 最早见面 静安寺 A17:34 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:57 见18:37 等0s 限22:33
+Dinner extendedWeekday 90m 388 options: 综合最优 南京西路 A17:57 见18:37 等0s 限22:33 | 双方最公平 世纪大道 A18:12 见18:50 等0s 限22:39 | 额外绕路最短 南京西路 A17:57 见18:37 等0s 限22:33 | 总通勤最短 南京西路 A17:57 见18:37 等0s 限22:33 | 等待时间最短 南京西路 A17:57 见18:37 等0s 限22:33 | 最早见面 静安寺 A17:34 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:57 见18:37 等0s 限22:33
+Dinner extendedWeekend 90m 388 options: 综合最优 南京西路 A17:56 见18:37 等0s 限22:31 | 双方最公平 南京东路 A17:52 见18:42 等0s 限22:38 | 额外绕路最短 南京西路 A17:56 见18:37 等0s 限22:31 | 总通勤最短 南京西路 A17:56 见18:37 等0s 限22:31 | 等待时间最短 南京西路 A17:56 见18:37 等0s 限22:31 | 最早见面 静安寺 A17:32 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:56 见18:37 等0s 限22:31
+Dinner weekend 90m 388 options: 综合最优 南京西路 A17:56 见18:37 等0s 限22:31 | 双方最公平 南京东路 A17:52 见18:42 等0s 限22:38 | 额外绕路最短 南京西路 A17:56 见18:37 等0s 限22:31 | 总通勤最短 南京西路 A17:56 见18:37 等0s 限22:31 | 等待时间最短 南京西路 A17:56 见18:37 等0s 限22:31 | 最早见面 静安寺 A17:32 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:56 见18:37 等0s 限22:31
+Dinner weekday 120m 362 options: 综合最优 南京西路 A17:57 见18:37 等0s 限22:33 | 双方最公平 南京西路 A17:57 见18:37 等0s 限22:33 | 额外绕路最短 南京西路 A17:57 见18:37 等0s 限22:33 | 总通勤最短 南京西路 A17:57 见18:37 等0s 限22:33 | 等待时间最短 南京西路 A17:57 见18:37 等0s 限22:33 | 最早见面 静安寺 A17:34 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:57 见18:37 等0s 限22:33
+Dinner candidate 昌邑路 #10 A18:20 meet18:54 C22:46 extra510,3638 meal 14·封浜→陆家嘴/2·蟠祥路·国家会计学院→江苏路 home 18·康文路→上海财经大学 & 18·航头→龙阳路/2·蟠祥路·国家会计学院→江苏路
+Dinner candidate 南京西路 #1 A17:57 meet18:37 C22:33 extra2225,792 meal 2·蟠祥路·国家会计学院→江苏路 home 12·金海路→江浦公园/18·康文路→上海财经大学 & 2·蟠祥路·国家会计学院→江苏路
+Dinner candidate 静安寺 #9 A17:34 meet18:30 C22:24 extra3615,180 meal 2·蟠祥路·国家会计学院→江苏路 home 14·桂桥路→昌邑路/18·康文路→上海财经大学 & 2·蟠祥路·国家会计学院→江苏路
+Dinner extendedWeekday 120m 362 options: 综合最优 南京西路 A17:57 见18:37 等0s 限22:33 | 双方最公平 南京西路 A17:57 见18:37 等0s 限22:33 | 额外绕路最短 南京西路 A17:57 见18:37 等0s 限22:33 | 总通勤最短 南京西路 A17:57 见18:37 等0s 限22:33 | 等待时间最短 南京西路 A17:57 见18:37 等0s 限22:33 | 最早见面 静安寺 A17:34 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:57 见18:37 等0s 限22:33
+Dinner extendedWeekend 120m 359 options: 综合最优 南京西路 A17:56 见18:37 等0s 限22:31 | 双方最公平 南京东路 A17:52 见18:42 等0s 限22:38 | 额外绕路最短 南京西路 A17:56 见18:37 等0s 限22:31 | 总通勤最短 南京西路 A17:56 见18:37 等0s 限22:31 | 等待时间最短 南京西路 A17:56 见18:37 等0s 限22:31 | 最早见面 静安寺 A17:32 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:56 见18:37 等0s 限22:31
+Dinner weekend 120m 359 options: 综合最优 南京西路 A17:56 见18:37 等0s 限22:31 | 双方最公平 南京东路 A17:52 见18:42 等0s 限22:38 | 额外绕路最短 南京西路 A17:56 见18:37 等0s 限22:31 | 总通勤最短 南京西路 A17:56 见18:37 等0s 限22:31 | 等待时间最短 南京西路 A17:56 见18:37 等0s 限22:31 | 最早见面 静安寺 A17:32 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:56 见18:37 等0s 限22:31
+Dinner weekday 180m 228 options: 综合最优 南京西路 A17:57 见18:37 等0s 限22:33 | 双方最公平 南京西路 A17:57 见18:37 等0s 限22:33 | 额外绕路最短 南京西路 A17:57 见18:37 等0s 限22:33 | 总通勤最短 南京西路 A17:57 见18:37 等0s 限22:33 | 等待时间最短 南京西路 A17:57 见18:37 等0s 限22:33 | 最早见面 静安寺 A17:34 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:57 见18:37 等0s 限22:33
+Dinner extendedWeekday 180m 228 options: 综合最优 南京西路 A17:57 见18:37 等0s 限22:33 | 双方最公平 南京西路 A17:57 见18:37 等0s 限22:33 | 额外绕路最短 南京西路 A17:57 见18:37 等0s 限22:33 | 总通勤最短 南京西路 A17:57 见18:37 等0s 限22:33 | 等待时间最短 南京西路 A17:57 见18:37 等0s 限22:33 | 最早见面 静安寺 A17:34 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:57 见18:37 等0s 限22:33
+Dinner extendedWeekend 180m 223 options: 综合最优 南京西路 A17:56 见18:37 等0s 限22:31 | 双方最公平 南京东路 A17:52 见18:42 等0s 限22:38 | 额外绕路最短 南京西路 A17:56 见18:37 等0s 限22:31 | 总通勤最短 南京西路 A17:56 见18:37 等0s 限22:31 | 等待时间最短 南京西路 A17:56 见18:37 等0s 限22:31 | 最早见面 静安寺 A17:32 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:56 见18:37 等0s 限22:31
+Dinner weekend 180m 223 options: 综合最优 南京西路 A17:56 见18:37 等0s 限22:31 | 双方最公平 南京东路 A17:52 见18:42 等0s 限22:38 | 额外绕路最短 南京西路 A17:56 见18:37 等0s 限22:31 | 总通勤最短 南京西路 A17:56 见18:37 等0s 限22:31 | 等待时间最短 南京西路 A17:56 见18:37 等0s 限22:31 | 最早见面 静安寺 A17:32 见18:30 等0s 限22:24 | 最少换乘 南京西路 A17:56 见18:37 等0s 限22:31
+Dinner max seconds 14185
+Meetup ms n=30 median 1.954 p95 2.012916 max 2.022166
+✔ Test orderedFallback() passed after 0.034 seconds.
+✔ Test exhaustedMirrorsKeepTheBaseline() passed after 0.008 seconds.
+✔ Test onlyHTTPSDirectories() passed after 0.001 seconds.
+Routing depart(at: 64800, goal: MetroRouting.RouteGoal.fastest): 150 median 0.093875 p95 0.240709 max 0.251834 ms
+Routing lastTrain: 150 median 0.155459 p95 0.400833 max 0.433375 ms
+Weekend weekend 航中路 entry=75480 board=75780 10·基隆路→交通大学/11·迪士尼→罗山路/16·滴水湖→滴水湖
+Weekend weekend 西岑 entry=72584 board=72884 17·虹桥火车站→虹桥火车站/2·浦东1号2号航站楼→龙阳路/16·滴水湖→滴水湖
+Weekend extendedWeekend 航中路 entry=75480 board=75780 10·基隆路→交通大学/11·迪士尼→罗山路/16·滴水湖→滴水湖
+Weekend extendedWeekend 西岑 entry=72584 board=72884 17·虹桥火车站→虹桥火车站/2·浦东1号2号航站楼→龙阳路/16·滴水湖→滴水湖
+✔ Test weekendAcrossShanghai(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test extendedBoundary(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test coverageAcrossServiceTypes() passed after 0.001 seconds.
+✔ Test intervalSpanningWindows() passed after 0.001 seconds.
+✔ Test averageOnlyIsNotALastTrainGuarantee() passed after 0.001 seconds.
+Verified weekday 1814400 one-second headway limits
+Verified extendedWeekday 1931700 one-second headway limits
+Verified extendedWeekend 1931700 one-second headway limits
+Verified weekend 1814400 one-second headway limits
+✔ Test headwaysMatchForwardCoverage() passed after 0.050 seconds.
+Verified weekday 418 destinations, 641419 reverse labels
+Verified extendedWeekday 418 destinations, 639205 reverse labels
+Verified extendedWeekend 418 destinations, 638168 reverse labels
+Verified weekend 418 destinations, 639980 reverse labels
+✔ Test signedDelivery() passed after 0.004 seconds.
+✔ Test rejectTampering() passed after 0.035 seconds.
+✔ Test restoreAfterCorruption() passed after 0.058 seconds.
+SQLite → CSR ms, median 1.900083, min 1.861083
+✔ Test run with 50 tests in 10 suites passed after 0.859 seconds.
+
+## Swift Release · sandbox-exec deny network*
+✔ Test tabletopKeyboard() passed after 0.001 seconds.
+Canvas 2x 离线线路图 n=40 median 1.312042 p95 1.588667 ms
+Canvas 2x 上海火车站 至 上海财经大学 n=40 median 0.34325 p95 0.383375 ms
+Canvas 2x 南京西路 双人约见 n=40 median 0.4445 p95 0.494417 ms
+Meetup ms n=30 median 1.971292 p95 2.05125 max 2.104084
+✔ Test orderedFallback() passed after 0.032 seconds.
+✔ Test exhaustedMirrorsKeepTheBaseline() passed after 0.009 seconds.
+✔ Test onlyHTTPSDirectories() passed after 0.001 seconds.
+Routing depart(at: 64800, goal: MetroRouting.RouteGoal.fastest): 150 median 0.092667 p95 0.231292 max 0.260666 ms
+Routing lastTrain: 150 median 0.150584 p95 0.386625 max 0.42175 ms
+✔ Test weekendAcrossShanghai(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test extendedBoundary(_:) with 2 test cases passed after 0.001 seconds.
+✔ Test coverageAcrossServiceTypes() passed after 0.001 seconds.
+✔ Test intervalSpanningWindows() passed after 0.001 seconds.
+✔ Test averageOnlyIsNotALastTrainGuarantee() passed after 0.001 seconds.
+✔ Test headwaysMatchForwardCoverage() passed after 0.049 seconds.
+✔ Test signedDelivery() passed after 0.003 seconds.
+✔ Test rejectTampering() passed after 0.035 seconds.
+✔ Test restoreAfterCorruption() passed after 0.058 seconds.
+SQLite → CSR ms, median 1.882667, min 1.836584
+✔ Test run with 50 tests in 10 suites passed after 0.826 seconds.
+
+## xcodebuild clean build · iOS Simulator Debug
+** CLEAN SUCCEEDED **
+** BUILD SUCCEEDED **
+Build diagnostics    warnings=0    errors=0
+
+## xcodebuild clean build · Generic iOS Release · CODE_SIGNING_ALLOWED=NO
+** CLEAN SUCCEEDED **
+** BUILD SUCCEEDED **
+Build diagnostics    warnings=0    errors=0
+
+## xcodebuild clean build · iOS Simulator Release
+** CLEAN SUCCEEDED **
+** BUILD SUCCEEDED **
+Build diagnostics    warnings=0    errors=0
+
+## Release archive · ditto round trip, codesign, CPU, bundle ID and SHA-256
+** CLEAN SUCCEEDED **
+** BUILD SUCCEEDED **
+Build diagnostics    warnings=0    errors=0
+No errors detected in compressed data of dist/MetroOffline-Simulator.zip.
+x86_64 arm64
+.audit/rework/independent/MetroOffline.app: valid on disk
+.audit/rework/independent/MetroOffline.app: satisfies its Designated Requirement
+org.metrooffline.MetroOffline
+8f728af81cb9d738c3fb5ad600f12899c4e7ee30fbc19ef7cac42e0750e11c8c  dist/MetroOffline-Simulator.zip
+d8f28a565be7631601b3e0e22abf65d69606173af721af29d5f4b1749684dd7e  dist/cn-shanghai.metro
+4032b933dcbbf70c8be5a0e250edc60ff2589960ace254eab0aacdaa087b244d  App/Resources/city_cn-shanghai.sqlite
+b0ff24b283a0aea394a4464039cb86f4083ae9cb647fcbb3684a1622c57856bd  App/Resources/manifest.json
+c4457c373a377728ee298e83fb69d5a5fe950c02284b0613801ffa3e51e656d9  App/Resources/trust.txt
+Identifier=org.metrooffline.MetroOffline
+Format=app bundle with Mach-O universal (x86_64 arm64)
+Signature=adhoc
+TeamIdentifier=not set
+simctl install / launch / get_app_container · duo
+city_cn-shanghai.sqlite exact match
+manifest.json exact match
+trust.txt exact match
+simctl install / launch / get_app_container · phone
+city_cn-shanghai.sqlite exact match
+manifest.json exact match
+trust.txt exact match
+simctl install / launch / get_app_container · pad
+city_cn-shanghai.sqlite exact match
+manifest.json exact match
+trust.txt exact match
+
+## Duo · closed · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testFoldContinuity]' passed (55.068 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupLinePicker]' passed (27.323 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupMapPicker]' passed (12.988 seconds).
+Outer comparison 当前可晚出发 +33分、保守推算、21:47 进站、3号线、长江南路、18号线、47分, (9.0, 557.6666666666666, 364.0, 65.33333333333337)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testOuter]' passed (22.076 seconds).
+Scroll position 398.3333435058594 → 324.3333435058594 → 324.3333435058594
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testScrollRestoration]' passed (38.293 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testSheetAndZoom]' passed (18.358 seconds).
+Executed 6 tests, with 0 failures (0 unexpected) in 174.106 (174.121) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## Duo · book / tabletop / book · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupMapPicker]' passed (11.367 seconds).
+Posture frames (0.0, -5.684341886080802e-14, 435.66666666666663, 635.0) / (0.0, 82.00000000000006, 669.0, 353.66666666666663) / (0.0, -5.684341886080802e-14, 435.66666666666663, 635.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRotateStation]' passed (29.024 seconds).
+Executed 2 tests, with 0 failures (0 unexpected) in 40.391 (40.396) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## Duo · tabletop · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupLinePicker]' passed (25.484 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupMapPicker]' passed (10.557 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupStationAssignment]' passed (14.315 seconds).
+Native portrait frames (0.0, 82.00000000000006, 669.0, 353.66666666666663) / (0.0, 555.6666666666666, 669.0, 395.33333333333337)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testPortraitStation]' passed (14.474 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testStation]' passed (16.963 seconds).
+Executed 5 tests, with 0 failures (0 unexpected) in 81.793 (81.804) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## Duo · expanded light · Release
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testConfidence]' passed (27.475 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testHomeAndSettingsPickers]' passed (30.097 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testLineMapSelection]' passed (9.769 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupLinePicker]' passed (21.403 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupMapPicker]' passed (9.564 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupStationAssignment]' passed (14.340 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testNestedPickerDetails]' passed (15.189 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (28.696 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testWeekendCrossCity]' passed (28.910 seconds).
+Executed 9 tests, with 0 failures (0 unexpected) in 185.444 (185.458) seconds
+Build diagnostics    warnings=0    errors=0
+
+## Duo · expanded dark · Release
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testConfidence]' passed (29.176 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (36.555 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupLinePicker]' passed (23.511 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupStationAssignment]' passed (19.199 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (37.125 seconds).
+Executed 5 tests, with 0 failures (0 unexpected) in 145.567 (145.578) seconds
+Build diagnostics    warnings=0    errors=0
+
+## iPad · resize, rotation, station choice · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (44.434 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupLinePicker]' passed (21.292 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupMapPicker]' passed (10.156 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupStationAssignment]' passed (14.454 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (33.256 seconds).
+iPad window (0.0, 0.0, 834.0, 1210.0) → (230.0, 190.0, 375.0, 716.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testResizeWindow]' passed (35.327 seconds).
+Posture frames (0.0, 32.0, 459.0, 1158.0) / (0.0, 32.0, 459.0, 1158.0) / (32.0, 32.0, 648.0, 782.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRotateStation]' passed (19.196 seconds).
+Executed 7 tests, with 0 failures (0 unexpected) in 178.114 (178.126) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## iPad · meetup · Release · isolated retest
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (41.730 seconds).
+Executed 1 test, with 0 failures (0 unexpected) in 41.730 (41.733) seconds
+Build diagnostics    warnings=0    errors=0
+
+## iPhone · large · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testReadableText]' passed (36.308 seconds).
+Executed 1 test, with 0 failures (0 unexpected) in 36.308 (36.310) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## iPhone · accessibility-large · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testReadableText]' passed (56.319 seconds).
+Executed 1 test, with 0 failures (0 unexpected) in 56.319 (56.325) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## iPhone · accessibility-extra-extra-extra-large · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupLinePicker]' passed (51.101 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupMapPicker]' passed (13.822 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupStationAssignment]' passed (14.250 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testReadableText]' passed (77.775 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testStation]' passed (24.627 seconds).
+Executed 5 tests, with 0 failures (0 unexpected) in 181.576 (181.584) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## iPhone · two-directory offline control · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testUpdateOffline]' passed (37.450 seconds).
+Executed 1 test, with 0 failures (0 unexpected) in 37.450 (37.459) seconds
+Offline audit armed=True HTTP(S) attempted=True count=2
+Build diagnostics    warnings=0    errors=0
+
+## iPhone · offline core suite · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testConfidence]' passed (25.689 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testHomeAndSettingsPickers]' passed (32.383 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testHomeward]' passed (37.174 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testLineMapSelection]' passed (9.193 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMapStationAndLine]' passed (23.405 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (29.461 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupLinePicker]' passed (22.050 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupMapPicker]' passed (9.316 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetupStationAssignment]' passed (13.880 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testNearby]' passed (9.231 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testNestedPickerDetails]' passed (14.405 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testOrdinaryRoute]' passed (29.399 seconds).
+Outer comparison 当前可晚出发 +33分、保守推算、21:47 进站、3号线、长江南路、18号线、47分, (14.0, 693.6666666666666, 374.0, 65.33333333333337)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testOuter]' passed (20.279 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (26.761 seconds).
+Posture frames (0.0, 62.0, 402.0, 295.6666666666667) / (0.0, 62.0, 402.0, 295.6666666666667) / (62.0, 0.0, 390.0, 382.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRotateStation]' passed (13.656 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testSheetAndZoom]' passed (14.388 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testStation]' passed (14.705 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testWeekendCrossCity]' passed (27.036 seconds).
+Executed 18 tests, with 0 failures (0 unexpected) in 372.412 (372.433) seconds
+Offline audit armed=True HTTP(S) attempted=False count=0
+Build diagnostics    warnings=0    errors=0
+
+## Accepted XCUITest executions
+distinct=24    total=61
+testConfidence    3
+testFoldContinuity    1
+testHomeAndSettingsPickers    2
+testHomeward    1
+testLineMapSelection    2
+testMapStationAndLine    1
+testMeetup    4
+testMeetupLinePicker    7
+testMeetupMapPicker    7
+testMeetupStationAssignment    6
+testNearby    1
+testNestedPickerDetails    2
+testOrdinaryRoute    1
+testOuter    2
+testPortraitStation    1
+testRailway    4
+testReadableText    3
+testResizeWindow    1
+testRotateStation    3
+testScrollRestoration    1
+testSheetAndZoom    2
+testStation    3
+testUpdateOffline    1
+testWeekendCrossCity    2
+
+## Same process · folded state and camera
+2026-12-16 01:00:19.430 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:19.610 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] expanded center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:19.658 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] expanded center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:19.756 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] expanded center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:28.325 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] book center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:39.738 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] book center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:39.833 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] book center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:40.398 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] book center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:41.679 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] book center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:42.916 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:42.952 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:43.373 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] tabletop center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:43.395 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:43.957 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:44.379 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-16 01:00:50.405 Df MetroOffline[3328:1249ce] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+
+## Scripts/verify_screens.swift · original simctl PNGs
+Hinge book 234 px × 2007 px, 1 colors ["F3F2EE"]
+Hinge tabletop 234 px × 2007 px, 1 colors ["F3F2EE"]
+Closed map 536 changed pixels of 842310, max channel delta 2/255
+Scrolled planner 0 changed pixels of 1259454, max channel delta 0/255
+Panel light glyph pairs 20/20, missing colors []
+Panel dark glyph pairs 20/20, missing colors []
+
+## Additional full-screen rotation check · iOS bottom safe area begins at pixel 1905
+Rotated book hinge 234 px x 1905 px in app bounds, zero deviations
+System inset at y >= 1905 only affected rows 1968 ... 1982
+
+## shasum -a 256 -c SHA256SUMS
+Verification    49 OK
+Verification/Rework    50 OK

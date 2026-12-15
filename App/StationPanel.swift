@@ -25,6 +25,28 @@ struct StationPanel: View {
         let dense = split || sideBadge
         let header = split ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
         VStack(alignment: .leading, spacing: dense ? 8 : 10) {
+            if let field = model.activeField {
+                assignment("填入「" + field.rawValue + "」", field: field)
+            } else if model.mode == .meetup {
+                let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) :
+                    AnyLayout(HStackLayout(spacing: 10))
+                layout {
+                    if let next = model.meetupSlots.first(where: { $0.station == nil }) {
+                        assignment("设为 " + next.field.rawValue, field: next.field)
+                    }
+                    Menu {
+                        ForEach(model.meetupSlots, id: \.field) { slot in
+                            Button("设为 " + slot.field.rawValue) { model.choose(station.id, for: slot.field) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("填入约见")
+                            Image(systemName: "chevron.down")
+                        }.chip().fixedSize().frame(minHeight: 42)
+                    }
+                    .accessibilityIdentifier("meetupAssignment")
+                }
+            }
             header {
                 VStack(alignment: .leading, spacing: 5) {
                     ScrollView(.horizontal) {
@@ -52,10 +74,12 @@ struct StationPanel: View {
                         .accessibilityIdentifier("favorite")
                         roles
                     }
-                    Button { model.choose(station.id, for: .origin) } label: { Text("设为起点").chip() }
-                        .accessibilityIdentifier("setOrigin")
-                    Button { model.choose(station.id, for: .destination) } label: { Text("设为终点").chip(active: true) }
-                        .accessibilityIdentifier("setDestination")
+                    if model.activeField == nil && model.mode != .meetup {
+                        Button { model.choose(station.id, for: .origin) } label: { Text("设为起点").chip() }
+                            .accessibilityIdentifier("setOrigin")
+                        Button { model.choose(station.id, for: .destination) } label: { Text("设为终点").chip(active: true) }
+                            .accessibilityIdentifier("setDestination")
+                    }
                 }
             }
             if !edges.isEmpty {
@@ -88,6 +112,15 @@ struct StationPanel: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("detail." + station.initials)
+    }
+
+    private func assignment(_ title: String, field: Field) -> some View {
+        Button { model.choose(station.id, for: field) } label: {
+            Text(title).font(.station).foregroundStyle(Color.card)
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .background(Color.selectedBorder, in: .rect(cornerRadius: 11))
+        }
+        .accessibilityIdentifier("assign." + field.rawValue)
     }
 
     private var roles: some View {
@@ -254,6 +287,7 @@ extension ServicePattern {
 
 struct LinePanel: View {
     @Environment(MetroSession.self) var model
+    @Environment(\.dynamicTypeSize) private var type
     let line: Line
     @State private var selection: Int?
 
@@ -261,11 +295,16 @@ struct LinePanel: View {
         let g = model.graph
         let patterns = g.patterns.filter { $0.line == line.id && $0.operates(on: model.day.type) && !$0.kind.scheduled }
         let p = selection.map { g.patterns[$0] } ?? patterns.first
+        let large = type.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) :
+            AnyLayout(HStackLayout(spacing: 10))
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                LineBadge(line)
-                Text("\(g.stops.filter { $0.line == line.id }.count) 站").font(.meta).foregroundStyle(Color.subInk)
-                Spacer()
+            layout {
+                HStack {
+                    LineBadge(line)
+                    Text("\(g.stops.filter { $0.line == line.id }.count) 站").font(.meta).foregroundStyle(Color.subInk)
+                }
+                if !large { Spacer() }
                 CalendarButton()
             }
             ScrollView(.horizontal) {
@@ -282,20 +321,33 @@ struct LinePanel: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(calls.enumerated()), id: \.offset) { _, call in
                         let station = g.stations[g.stops[call.stop].station]
-                        Button { model.show(.station(station.id)) } label: {
-                            HStack(spacing: 10) {
-                                Circle().fill(Color.card).strokeBorder(Color(metroHex: line.background), lineWidth: 3)
-                                    .frame(width: 13, height: 13)
-                                Text(station.name).font(.step).multilineTextAlignment(.leading)
-                                Spacer()
-                                if call.canBoard {
-                                    VStack(alignment: .trailing) {
-                                        if let first = call.first { Text("首 " + clock(first)) }
-                                        if let last = call.last { Text("末 " + clock(last)) }
-                                    }.foregroundStyle(Color.subInk).font(.meta)
-                                } else { Text("终点").font(.meta).foregroundStyle(Color.special) }
-                            }.frame(minHeight: 46).contentShape(Rectangle())
-                        }.accessibilityIdentifier("lineStop." + station.initials)
+                        HStack(spacing: 6) {
+                            Button { model.show(.station(station.id)) } label: {
+                                HStack(spacing: 10) {
+                                    Circle().fill(Color.card).strokeBorder(Color(metroHex: line.background), lineWidth: 3)
+                                        .frame(width: 13, height: 13)
+                                    layout {
+                                        Text(station.name).font(.step).multilineTextAlignment(.leading)
+                                        if !large { Spacer() }
+                                        if call.canBoard {
+                                            VStack(alignment: large ? .leading : .trailing, spacing: 2) {
+                                                if let first = call.first { Text("首 " + clock(first)) }
+                                                if let last = call.last { Text("末 " + clock(last)) }
+                                            }.foregroundStyle(Color.subInk).font(.meta)
+                                        } else { Text("终点").font(.meta).foregroundStyle(Color.special) }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, large ? 8 : 0)
+                                }.frame(minHeight: 46).contentShape(Rectangle())
+                            }.accessibilityIdentifier("lineStop." + station.initials)
+                            if model.activeField != nil {
+                                SymbolButton("info.circle", "查看" + station.name + "详情") {
+                                    model.showDetails(station.id)
+                                }
+                                .foregroundStyle(Color.action)
+                                .accessibilityIdentifier("stationInfo." + station.key)
+                            }
+                        }
                     }
                 }
                 .background(alignment: .leading) {

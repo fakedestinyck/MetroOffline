@@ -7,9 +7,9 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from build import BUNDLE, audit_sources, build, compile_city, settings, validate
+from build import BASELINE_VERSION, BUNDLE, audit_sources, build, compile_city, settings, validate
 from sources import geometry, read_snapshot
-from services import Service, clock
+from services import Service, clock, frequencies
 
 
 class PipelineTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class PipelineTests(unittest.TestCase):
         self.addCleanup(self.db.close)
 
     def compile(self):
-        return compile_city(self.db, self.source, 2026121501)
+        return compile_city(self.db, self.source, BASELINE_VERSION)
 
     def scalar(self, sql):
         return self.db.execute(sql).fetchone()[0]
@@ -50,6 +50,32 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT day FROM calendar_exceptions WHERE date='20260930'"), 2)
         self.assertEqual(self.scalar("SELECT day FROM calendar_exceptions WHERE date='20261010'"), 1)
         self.assertEqual(self.scalar("SELECT count(*) FROM frequencies f JOIN lines l ON f.line=l.id WHERE code='7' AND category=4 AND max_gap IS NOT NULL"), 0)
+
+    def test_peak_bounds_by_service_day(self):
+        self.compile()
+        rows = self.db.execute("""SELECT code,category,start_time,end_time,typical,max_gap
+            FROM frequencies f JOIN lines l ON l.id=f.line""").fetchall()
+        for code, category, start, end, typical, maximum in rows:
+            with self.subTest(line=code, category=category, start=start):
+                if code in ("41", "51") or (code == "7" and category == 4):
+                    self.assertIsNone(maximum)
+                else:
+                    self.assertIsNotNone(maximum)
+                    self.assertGreaterEqual(maximum, typical)
+        self.assertIn(("10", 3, 25200, 81000, 417, 840), rows)
+        self.assertIn(("17", 3, 27000, 75600, 420, 840), rows)
+        self.assertIn(("10", 4, 81000, 100800, 900, 900), rows)
+
+    def test_explicit_and_average_intervals(self):
+        rows = [["高峰", "7:00～8:00", "6分～13分", "平均4分"], ["平均5分"],
+                ["平峰", "8:00～9:00", "平均4分"], ["其余时段", "6分～11分"]]
+        days = [["周一～周五", rows], ["周六、周日", [["全天", "平均15分"]]],
+                ["延时", [["延时运营", "22:30～运营结束", "平均18分"]]]]
+        parsed = list(frequencies({"intervals": {"7": days}}))
+        self.assertIn((7, 1, 25200, 28800, 440, 780), parsed)
+        self.assertIn((7, 1, 28800, 32400, 240, 660), parsed)
+        self.assertIn((7, 3, 14400, 100800, 900, None), parsed)
+        self.assertIn((7, 4, 81000, 100800, 1080, None), parsed)
 
     def test_repair_lagging_openmetro(self):
         topo = self.source["openmetro"]
@@ -99,7 +125,7 @@ class PipelineTests(unittest.TestCase):
     def test_determinism_and_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             db = Path(tmp) / "city.sqlite"
-            build(db, self.source, 2026121501)
+            build(db, self.source, BASELINE_VERSION)
             bundle = BUNDLE / "city_cn-shanghai.sqlite"
             signed = json.loads((BUNDLE / "manifest.json").read_text())
             self.assertEqual(hashlib.sha256(bundle.read_bytes()).hexdigest(), signed["sha256"])

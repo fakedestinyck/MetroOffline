@@ -183,28 +183,34 @@ def frequencies(data):
             category = 4 if heading.startswith("延时") else 3 if heading.startswith("周六") else 2 if heading == "周五" else 1
             if category == 4 and line not in (1, 7, 8, 9, 10, 13):
                 continue
-            cursor, windows = 14400, []
+            windows, other = [], []
             for row in rows:
-                if len(row) == 1 and windows and "分" in row[0]:
-                    windows[-1][-1].append(duration(row[0]))
-                if len(row) == 1:
+                if row[0] in ("其他时段", "其余时段", "全天"):
+                    other = row[1:]
                     continue
-                interval = re.match(r"(\d+:\d+)[~～](\d+:\d+|运营结束)", row[1])
+                interval = re.match(r"(\d+:\d+)[~～](\d+:\d+|运营结束)", row[1]) if len(row) > 1 else None
                 if interval:
                     start, end = interval.groups()
-                    windows.append([clock(start), clock(end) if end != "运营结束" else 100800, []])
-                if windows and row[0] not in ("其他时段", "其余时段", "全天"):
-                    windows[-1][-1].extend(duration(v) for v in row if "分" in v)
-            other = next((r[1:] for r in rows if len(r) > 1 and r[0] in ("其他时段","其余时段","全天")), [])
-            gap = max(map(duration, other)) if other else None
-            maximum = None if any("平均" in v for v in other) else gap
-            for start, end, values in windows:
+                    windows.append((clock(start), clock(end) if end != "运营结束" else 100800, []))
+                # Directional and branch values can continue on the following row.
+                if windows:
+                    windows[-1][2].extend(v for v in row if "分" in v)
+            gap = max(map(duration, other), default=None)
+            offpeak_max = None if any("平均" in v for v in other) else gap
+            cursor = 14400
+            for start, end, cells in windows:
                 if cursor < start and gap:
-                    yield line, category, cursor, start, gap, maximum
-                if category == 4:
-                    maximum = None if any("平均" in v for v in rows[-1]) else max(values)
-                yield line, category, start, end, round(sum(values)/len(values)), maximum if category == 4 else None
+                    yield line, category, cursor, start, gap, offpeak_max
+                values = list(map(duration, cells))
+                explicit = [seconds for cell, seconds in zip(cells, values) if "平均" not in cell]
+                # A denser service can use this day's published off-peak ceiling.
+                # Averages never supply a ceiling, including on an overnight extension.
+                if category != 4 and offpeak_max is not None:
+                    maximum = max([offpeak_max] + explicit)
+                else:
+                    maximum = max(explicit) if len(explicit) == len(values) else None
+                yield line, category, start, end, round(sum(values)/len(values)), maximum
                 cursor = end
             if cursor < 100800 and gap:
-                yield line, category, cursor, 100800, gap, maximum
+                yield line, category, cursor, 100800, gap, offpeak_max
     yield 42, 1, 14400, 100800, 1200, 1200

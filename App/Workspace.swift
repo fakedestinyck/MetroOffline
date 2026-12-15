@@ -42,7 +42,7 @@ struct Workspace: View {
             ZStack(alignment: .topLeading) {
                 Color.panel
                     .frame(width: geometry.size.width+geometry.safeAreaInsets.trailing-parts.panel.minX,
-                           height: geometry.size.height+geometry.safeAreaInsets.bottom-parts.panel.minY)
+                           height: parts.panel.height + (parts.panel.maxY < context.bounds.maxY ? 0 : safe.bottom))
                     .offset(x: parts.panel.minX, y: parts.panel.minY)
                     .allowsHitTesting(false)
                 NetworkViewport(size: map.size, compact: compact, dashboard: top, overflow: overflow)
@@ -96,6 +96,8 @@ struct Workspace: View {
 
     private func inspectorHeight(_ height: CGFloat) -> CGFloat {
         switch model.page {
+        case .search where model.activeField != nil: height * (type.isAccessibilitySize ? 0.81 : 0.72)
+        case .line where model.activeField != nil && type.isAccessibilitySize: height*0.81
         case .station, .line: height*0.62
         default: height*0.87
         }
@@ -363,7 +365,7 @@ struct Inspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if case .search(let field) = page {
-                SearchPanel(field: field)
+                SearchPanel(field: field, width: width - 24)
             } else {
                 HStack(spacing: 4) {
                     SymbolButton("chevron.left", "返回") { model.back() }.accessibilityIdentifier("back")
@@ -375,6 +377,9 @@ struct Inspector: View {
                     }
                 }
                 .padding(.horizontal, 6).padding(.vertical, 2)
+                if case .line = page, let field = model.activeField {
+                    PickerHint(field: field).padding(.horizontal, 12).padding(.bottom, 8)
+                }
                 ScrollView {
                     let inner = width - 24
                     Group {

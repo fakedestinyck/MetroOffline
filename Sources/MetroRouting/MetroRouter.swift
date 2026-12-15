@@ -26,18 +26,24 @@ struct Headways: Sendable {
 
     /// The bound must cover the whole closed interval, even if it touches two windows.
     func upper(at limit: Int, extended: Bool) -> Int? {
-        let rows = extended ? late : ordinary
+        var rows = extended ? late : ordinary
         var bound = 0
-        var cursor = limit
+        // Frequencies are half-open, but the departure limit itself must be covered.
+        var cursor = limit + 1
         var i = rows.count
         while i > 0 {
             i -= 1
             let row = rows[i]
-            if row.start > cursor { continue }
+            if row.start >= cursor { continue }
             guard row.end >= cursor, let gap = row.maximum else { return nil }
             bound = max(bound, gap)
             if limit - bound >= row.start { return bound }
             cursor = row.start
+            // Only cross a verified extension's leading edge, never a hole or an unknown gap.
+            if i == 0 && row.category == 4 {
+                rows = ordinary
+                i = rows.count
+            }
         }
         return nil
     }

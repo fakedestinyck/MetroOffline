@@ -1,5 +1,9 @@
 # MetroOffline · 运行截图与逐图验收
 
+**[查看当前版本 2026121503 的验收记录、截图与校验和](Rework/README.md)**
+
+以下为 Phase 8（`3776766`）在 `2026121501` 基线上的历史记录。旧版安装包的哈希、构建提示和测试数仅对应当时的版本。
+
 2026-12-15，上海时间。使用 Xcode 27.2 和 iOS 27.2，在 iPhone Duo、iPhone 18 Pro、11 英寸 iPad Pro M5 模拟器上安装并运行 App。XCUITest 输入车站、点击方案、执行手势。每个检查点用 `xcrun simctl io screenshot` 保存当前亮屏的 PNG，Duo 外屏为 display 1，内屏为 display 3。原图保留系统时钟、状态区、键盘及窗口边缘，没有拼接、调色或描绘设备外框。
 
 [测试输出摘录](results.txt) · [原图校验和](SHA256SUMS) · [复测命令](../README.md#自动验证) · [数据取舍](../DATA_AUDIT.md) · [四种运营日的详细计算](../PROGRESS.md)

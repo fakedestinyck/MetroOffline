@@ -60,6 +60,11 @@ public struct FoldPostureContext: Equatable, Sendable {
     }
 
     public func regions(sheet: CGFloat, meetup: Bool, header: CGFloat = 0) -> (map: CGRect, panel: CGRect) {
+        func columns(in area: CGRect) -> (CGRect, CGRect) {
+            let target = max(min(area.width * 0.55, area.width - 360), area.width * 0.4)
+            let width = (meetup ? area.width * 0.38 : target).rounded()
+            return area.divided(atDistance: width, from: .minXEdge)
+        }
         var map = bounds, panel = bounds
         switch posture {
         case .compact:
@@ -68,15 +73,7 @@ public struct FoldPostureContext: Equatable, Sendable {
             panel.origin.y += map.height
             panel.size.height = height
         case .expanded:
-            let offset = min(header, bounds.height)
-            let target = max(min(bounds.width * 0.55, bounds.width - 360), bounds.width * 0.4)
-            map.size.width = (meetup ? bounds.width * 0.38 : target).rounded()
-            map.origin.y += offset
-            map.size.height -= offset
-            panel.origin.x += map.width
-            panel.size.width -= map.width
-            panel.origin.y += offset
-            panel.size.height -= offset
+            return columns(in: bounds.divided(atDistance: header, from: .minYEdge).remainder)
         case .book:
             map.size.width = exclusion.minX - bounds.minX
             panel.origin.x = exclusion.maxX
@@ -85,6 +82,8 @@ public struct FoldPostureContext: Equatable, Sendable {
             map.size.height = exclusion.minY - bounds.minY
             panel.origin.y = exclusion.maxY
             panel.size.height = bounds.maxY - exclusion.maxY
+            // A docked keyboard can leave less than a query, its target and one result below the hinge.
+            if panel.height < 160 && map.height > panel.height { return columns(in: map) }
         }
         return (map, panel)
     }

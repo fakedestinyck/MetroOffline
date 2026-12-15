@@ -7,6 +7,7 @@ struct SettingsPanel: View {
     @Environment(MetroSession.self) var model
     @Environment(CityLibrary.self) var library
     @State private var importing = false
+    @FocusState private var editingMirrors: Bool
 
     var body: some View {
         @Bindable var m = model
@@ -72,34 +73,44 @@ struct SettingsPanel: View {
                     }
                 }
                 Rule()
-                TextField("HTTPS 更新镜像地址", text: $m.mirror)
+                HStack {
+                    Text("HTTPS 镜像目录 · 每行一个，依次尝试").font(.caption.weight(.medium))
+                    Spacer()
+                    if editingMirrors {
+                        Button("完成") { editingMirrors = false }.foregroundStyle(Color.action)
+                            .accessibilityIdentifier("finishMirrors")
+                    }
+                }
+                TextField("输入或粘贴镜像地址", text: $m.mirror, axis: .vertical)
+                    .focused($editingMirrors)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .keyboardType(.URL).submitLabel(.done)
-                    .frame(minHeight: 36).accessibilityIdentifier("mirrorURL")
+                    .keyboardType(.URL).lineLimit(2...4).font(.subheadline)
+                    .padding(8).background(Color.panel, in: .rect(cornerRadius: 8))
+                    .accessibilityIdentifier("mirrorURL")
                 if model.updating { ProgressView("正在校验版本") }
                 else if !model.updateStatus.isEmpty {
                     Text(model.updateStatus).font(.caption).foregroundStyle(Color.subInk)
                         .accessibilityIdentifier("updateStatus")
                 }
-                Rule()
-                Toggle("启动时自动检查更新", isOn: $m.automatic)
-                    .disabled(model.mirror.isEmpty && !model.automatic)
-                    .accessibilityIdentifier("autoUpdate")
                 HStack {
                     Button {
                         Task { await library.check(model) }
                     } label: {
                         Label("检查更新", systemImage: "arrow.clockwise")
-                            .foregroundStyle(model.mirror.isEmpty ? Color.faint : .action)
+                            .foregroundStyle(model.mirrorDirectories.isEmpty ? Color.faint : .action)
                     }
-                    .disabled(model.mirror.isEmpty)
+                    .disabled(model.mirrorDirectories.isEmpty)
                     .accessibilityIdentifier("checkUpdate")
                     Spacer()
                     Button { importing = true } label: {
                         Label("本地导入", systemImage: "square.and.arrow.down")
                             .foregroundStyle(Color.action)
                     }.accessibilityIdentifier("importPack")
-                }.padding(.vertical, 5)
+                }.frame(minHeight: 36)
+                Rule()
+                Toggle("启动时自动检查更新", isOn: $m.automatic)
+                    .disabled(model.mirrorDirectories.isEmpty && !model.automatic)
+                    .accessibilityIdentifier("autoUpdate")
             }
             .disabled(model.updating)
             .surface()
@@ -124,6 +135,7 @@ struct SettingsPanel: View {
                 Text(graph.attribution)
                 Text("OpenMetro · github.com/Naptie/openmetro\n© OpenStreetMap contributors · openstreetmap.org/copyright\nOSM 数据遵循 ODbL 1.0")
                     .textSelection(.enabled)
+                Text("日间加密时段只公布平均间隔时，按同线路、同日型的低谷上界保守推算。延时服务单独核验。")
                 Text("时刻以发布日资料为准。换乘步行及区间运行时长为估计，临时运营调整以现场为准。")
             }.font(.caption).foregroundStyle(Color.subInk).padding(.horizontal, 4)
         }

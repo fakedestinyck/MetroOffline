@@ -13,6 +13,7 @@ from pypinyin import lazy_pinyin
 from services import clock, frequencies, full_paths, services
 from sources import LINES, ROOT, SNAPSHOT, read_snapshot, require
 
+BASELINE_VERSION = 2026121503
 BUNDLE = ROOT.parent / "App/Resources"
 OVERRIDES = ROOT / "Overrides"
 
@@ -318,6 +319,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=SNAPSHOT)
     parser.add_argument("--output", type=Path, default=BUNDLE / "city_cn-shanghai.sqlite")
-    parser.add_argument("--version", type=int, default=2026121501)
+    parser.add_argument("--version", type=int, default=BASELINE_VERSION)
     args = parser.parse_args()
     build(args.output, read_snapshot(args.source), args.version)

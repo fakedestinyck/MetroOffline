@@ -41,7 +41,7 @@ struct Services {
             do { pack = try await services.packs.load(city: city) }
             catch where city != cities[0] { pack = try await services.packs.load(city: cities[0]) }
             try await activate(pack, services: services)
-            if let session, session.automatic && !session.mirror.isEmpty {
+            if let session, session.automatic && !session.mirrorDirectories.isEmpty {
                 await check(session)
             }
         } catch {
@@ -98,10 +98,13 @@ struct Services {
     func check(_ model: MetroSession) async {
         await change(model) {
             let graph = model.graph
-            guard let mirror = URL(string: model.mirror.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-                throw UpdateError.untrustedURL
+            let mirrors = try model.mirrorDirectories.map { address in
+                guard let url = URL(string: address, encodingInvalidCharacters: false) else {
+                    throw UpdateError.untrustedURL
+                }
+                return url
             }
-            return try await model.services.packs.update(city: graph.cityID, mirror: mirror, version: graph.version)
+            return try await model.services.packs.update(city: graph.cityID, mirrors: mirrors, version: graph.version)
         }
     }
 
@@ -111,7 +114,7 @@ struct Services {
         do {
             if let pack = try await load() {
                 try await activate(pack, services: model.services)
-            } else { model.updateStatus = "已是最新版本" }
+            } else { model.updateStatus = "未发现更高版本" }
         } catch URLError.notConnectedToInternet {
             model.updateStatus = "当前离线，继续使用已验证的离线包"
         } catch {

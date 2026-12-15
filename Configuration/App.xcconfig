@@ -1,0 +1,2 @@
+PRODUCT_BUNDLE_IDENTIFIER = org.metrooffline.MetroOffline
+#include? "Signing.local.xcconfig"

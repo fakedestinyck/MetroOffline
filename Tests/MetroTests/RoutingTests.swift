@@ -265,6 +265,78 @@ extension Journey {
         #expect(!closed.all.contains { $0.lineCodes(normal.graph) == ["13"] })
     }
 
+    @Test(arguments: [DayType.weekend, .extendedWeekend])
+    func weekendAcrossShanghai(_ day: DayType) throws {
+        let router = try testRouter(day)
+        for (from, line, transfer, last, entry) in [("航中路", "10", "罗山路", 81540, 75480),
+                                                    ("西岑", "17", "龙阳路", 81000, 72584)] {
+            let result = try router.plans(from, "滴水湖")
+            let trip = try #require(result.frontier.first, "\(from) · \(String(describing: result.issue))")
+            trip.checkTiming(router.graph)
+            #expect(trip.confidence == .conservativeBound)
+            #expect(trip.lineCodes(router.graph).first == line)
+            #expect(trip.lineCodes(router.graph).last == "16")
+            #expect(trip.rides.first?.boarding.gap == 840)
+            #expect(trip.entry == entry)
+            #expect(try trip.rides.last?.from == router.graph.stop(transfer, "16"))
+            #expect(trip.rides.last?.boarding == .anchored(last))
+            print("Weekend \(day) \(from) entry=\(trip.entry) board=\(trip.platform) \(trip.corridor(router.graph))")
+        }
+        let unverified = try router.plans("汇臻路", "上海财经大学")
+        #expect(unverified.confidence == .insufficientData)
+        #expect(unverified.issue == .missingHeadway)
+        #expect(unverified.all.isEmpty)
+    }
+
+    @Test(arguments: [DayType.extendedWeekday, .extendedWeekend])
+    func extendedBoundary(_ day: DayType) throws {
+        let router = try testRouter(day)
+        let graph = router.graph
+        for (code, start, gap) in [("1", 81000, 900), ("8", 81000, 900), ("9", 82500, 1080),
+                                   ("10", 81000, 900), ("13", 81000, 1200)] {
+            let line = try #require(graph.lines.first { $0.code == code })
+            let h = router.intervals[line.id]
+            for offset in [0, 60, gap - 1, gap] {
+                #expect(h.upper(at: start + offset, extended: true) == gap, "Line \(code) +\(offset)")
+            }
+        }
+        let ten = try #require(graph.lines.first { $0.code == "10" })
+        #expect(router.intervals[ten.id].upper(at: 81060, extended: false) == 840)
+        for code in ["7", "9"] {
+            let p = try #require(graph.patterns.first { $0.kind == .extended && graph.lines[$0.line].code == code && $0.axis == 1 })
+            let limit = code == "9" ? 83340 : 84600
+            let run = max(p.calls[1].last! - p.calls[0].last!, p.calls[1].elapsed - p.calls[0].elapsed)
+            var issue: MissingEvidence?
+            let ride = router.backwardRide(p, i: 0, j: 1, required: limit + run, lastTrain: true, issue: &issue)
+            if code == "9" {
+                #expect(ride?.boarding == .window(safe: 82260, limit: limit))
+                #expect(issue == nil)
+            } else {
+                #expect(ride == nil)
+                #expect(issue == .missingHeadway)
+                let gap = router.intervals[p.line].upper(at: limit, extended: true)
+                #expect(TIBR.resolve(first: p.calls[0].first, last: p.calls[0].last!, travel: run,
+                                     requiredArrival: limit + run, maximumGap: gap) == .insufficientData(.missingHeadway))
+            }
+        }
+    }
+
+    @Test func coverageAcrossServiceTypes() {
+        func row(_ start: Int, _ end: Int, _ gap: Int?, _ category: Int = 3) -> Frequency {
+            Frequency(category: category, start: start, end: end, typical: 10, maximum: gap)
+        }
+        let late = [row(200, 400, 20, 4)]
+        let h = Headways(ordinary: [row(0, 170, 80), row(170, 200, 50), row(200, 400, nil)], late: late)
+        #expect(h.upper(at: 210, extended: true) == 80)
+        #expect(h.upper(at: 220, extended: true) == 20)
+        #expect(h.upper(at: 210, extended: false) == nil)
+        #expect(Headways(ordinary: [row(0, 199, 60)], late: late).upper(at: 210, extended: true) == nil)
+        #expect(Headways(ordinary: [row(0, 400, 60)], late: [row(200, 400, nil, 4)])
+            .upper(at: 210, extended: true) == nil)
+        #expect(Headways(ordinary: [row(0, 400, 60)], late: [])
+            .upper(at: 210, extended: true) == nil)
+    }
+
     @Test func intervalSpanningWindows() {
         let headways = Headways(ordinary: [
             Frequency(category: 1, start: 0, end: 100, typical: 30, maximum: 45),
@@ -285,6 +357,46 @@ extension Journey {
         #expect(result.confidence == .insufficientData)
         #expect(result.all.isEmpty)
         #expect(try router.plans("汇臻路", "沈杜公路").confidence == .exact)
+    }
+
+    // Independent forward scan: a bound H needs H + 1 consecutive covered seconds, including the limit.
+    @Test func headwaysMatchForwardCoverage() throws {
+        for day in [DayType.weekday, .extendedWeekday, .extendedWeekend, .weekend] {
+            let router = try testRouter(day)
+            var checked = 0
+            for line in router.graph.lines {
+                let intervals = router.intervals[line.id]
+                for extended in [false, true] {
+                    if extended && (!day.isExtended || intervals.late.isEmpty) { continue }
+                    let seam = extended ? intervals.late[0].start : 100800
+                    let rows = extended ? intervals.ordinary + intervals.late : intervals.ordinary
+                    var ceiling = [Int](repeating: .max, count: 100800)
+                    for row in rows {
+                        let end = row.category == 4 ? row.end : min(row.end, seam)
+                        if row.start < end, let gap = row.maximum {
+                            for second in row.start..<end { ceiling[second] = gap }
+                        }
+                    }
+                    var expected = [Int?](repeating: nil, count: 100800)
+                    for gap in Set(rows.compactMap(\.maximum)).sorted() {
+                        var run = 0
+                        for second in 14400..<100800 {
+                            run = ceiling[second] <= gap ? run + 1 : 0
+                            if run > gap && expected[second] == nil { expected[second] = gap }
+                        }
+                    }
+                    for limit in (extended ? seam : 14400)..<100800 {
+                        let actual = intervals.upper(at: limit, extended: extended)
+                        guard actual == expected[limit] else {
+                            Issue.record("\(day) line \(line.code) extended=\(extended) at \(limit) expected \(String(describing: expected[limit])), got \(String(describing: actual))")
+                            return
+                        }
+                        checked += 1
+                    }
+                }
+            }
+            print("Verified \(day) \(checked) one-second headway limits")
+        }
     }
 
     @Test func reverseProfilesPreserveEveryConnection() throws {

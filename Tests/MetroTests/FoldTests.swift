@@ -51,6 +51,22 @@ struct FoldTests {
         }
     }
 
+    @Test func tabletopKeyboard() {
+        let band = CGRect(x: 0, y: 351, width: 669, height: 80)
+        for height: CGFloat in [420, 455, 520] {
+            let context = FoldPostureContext(size: CGSize(width: 669, height: height), division: band)
+            for meetup in [true, false] {
+                let parts = context.regions(sheet: 320, meetup: meetup)
+                #expect(parts.map.maxY == band.minY)
+                #expect(parts.panel.maxY == band.minY)
+                #expect(parts.panel.width >= 360)
+                #expect(parts.map.maxX == parts.panel.minX)
+            }
+        }
+        let restored = FoldPostureContext(size: CGSize(width: 669, height: 820), division: band)
+        #expect(restored.regions(sheet: 320, meetup: false).panel.minY == band.maxY)
+    }
+
     @Test func cameraAndSplitWindow() {
         let size = CGSize(width: 440, height: 691)
         let context = FoldPostureContext(size: size, occlusions: [CGRect(x: 135, y: -10, width: 170, height: 32)])
