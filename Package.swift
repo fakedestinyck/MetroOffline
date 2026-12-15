@@ -7,6 +7,7 @@ let package = Package(
     platforms: [.macOS(.v15), .iOS(.v18)],
     products: [
         .library(name: "MetroCore", targets: ["MetroCore"]),
+        .library(name: "MetroRouting", targets: ["MetroRouting"]),
         .library(name: "MetroStore", targets: ["MetroStore"]),
         .library(name: "MetroUpdate", targets: ["MetroUpdate"])
     ],
@@ -15,9 +16,10 @@ let package = Package(
     ],
     targets: [
         .target(name: "MetroCore"),
+        .target(name: "MetroRouting", dependencies: ["MetroCore"]),
         .target(name: "MetroStore", dependencies: ["MetroCore", .product(name: "GRDB", package: "GRDB.swift")]),
         .target(name: "MetroUpdate", dependencies: ["MetroCore", "MetroStore"]),
-        .testTarget(name: "MetroTests", dependencies: ["MetroCore", "MetroStore", "MetroUpdate", .product(name: "GRDB", package: "GRDB.swift")])
+        .testTarget(name: "MetroTests", dependencies: ["MetroCore", "MetroStore", "MetroUpdate", "MetroRouting", .product(name: "GRDB", package: "GRDB.swift")])
     ],
     swiftLanguageModes: [.v6]
 )
