@@ -1,0 +1,15 @@
+.DS_Store
+.audit/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcresult
+*.xcuserstate
+__pycache__/
+.venv/
+.keys/
+*.key
+*.pem
+DataPipeline/cache/
+dist/
