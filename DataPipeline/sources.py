@@ -1,0 +1,233 @@
+"""Collect the public Shanghai inputs. Normal builds read the reviewed snapshot offline."""
+import argparse
+import collections
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import time
+import urllib.parse
+
+from lxml import html
+
+ROOT = Path(__file__).resolve().parent
+CACHE = ROOT / "cache"
+SNAPSHOT = ROOT / "Snapshots/cn-shanghai.json.gz"
+BASE = "https://service.shmetro.com"
+METROMAP = "https://m.shmetro.com/interface/metromap/metromap.aspx"
+OPENMETRO = "https://raw.githubusercontent.com/Naptie/openmetro/main/data/cn-shanghai"
+LINES = [*range(1, 19), 41, 51]
+TABLES = {**{n: n for n in range(1, 14)}, 14: 21, 15: 20, 16: 14, 17: 15, 18: 19, 41: 17, 51: 22}
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def write_snapshot(data, path=SNAPSHOT):
+    raw = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+    with path.open("wb") as dest, gzip.GzipFile(filename="", mode="wb", fileobj=dest, mtime=0) as f:
+        f.write(raw)
+
+
+def read_snapshot(path=SNAPSHOT):
+    with gzip.open(path) as f:
+        return json.load(f)
+
+
+class Fetcher:
+    def __init__(self, cached):
+        CACHE.mkdir(exist_ok=True)
+        self.cached = cached
+
+    def get(self, key, url):
+        file = CACHE / key
+        if not self.cached or not file.exists():
+            time.sleep(0.22)
+            value = subprocess.check_output([
+                "curl", "-fsSL", "--compressed", "--retry", "2", "--max-time", "90",
+                "--connect-timeout", "12", "-A", "MetroOffline/1.0 (Shanghai offline metro map development)", url
+            ])
+            file.write_bytes(value)
+        return file.read_bytes()
+
+    def json(self, key, url):
+        return json.loads(self.get(key, url).decode("utf-8-sig"))
+
+
+def table_rows(table):
+    return [["".join(cell.text_content().split()) for cell in tr.xpath("./td|./th")]
+            for tr in table.xpath("./tr|./tbody/tr")]
+
+
+def intervals(content):
+    doc = html.fromstring(content.decode("utf-8-sig"))
+    intervals, extras = {}, {}
+    for line, block in TABLES.items():
+        windows = []
+        for table in doc.xpath(f'//*[@id="chanetable{block}"]//table'):
+            rows = table_rows(table)
+            if any(r and r[0] == "第一班" for r in rows):
+                extras[str(line)] = rows
+            if not any("列车间隔" in r for r in rows):
+                continue
+            for row in rows:
+                if not row:
+                    continue
+                if row[0].startswith(("周一", "周五", "周六", "延时运营列车间隔")):
+                    windows.append([row[0], []])
+                elif row[0] != "名称" and windows:
+                    windows[-1][1].append(row)
+        require(windows, f"interval table missing on {line}")
+        intervals[str(line)] = windows
+    require(set(extras) == {"2", "10"}, "changed fixed Hongqiao services")
+    express = []
+    for table in doc.xpath('//*[@id="chanetable14"]//table'):
+        rows = table_rows(table)
+        if rows and rows[0][0].startswith("往"):
+            express.append(rows)
+    require(len(express) == 4, "unknown express timetable layout")
+    extras["16"] = express
+    return intervals, extras
+
+
+def geometry(locations, features):
+    layout = collections.defaultdict(list)
+    for p in locations["levels"][0]["locations"]:
+        layout[p["title"].strip()].append([float(p["x"]), float(p["y"])])
+    coords = collections.defaultdict(list)
+    for f in features["elements"]:
+        tags = f["tags"]
+        name = tags.get("name", "").strip().replace("・", "·")
+        if name not in layout:
+            continue
+        point = f.get("center", f)
+        coords[name].append([f["type"] + "/" + str(f["id"]), point["lon"], point["lat"],
+                             tags.get("network"), tags.get("station"), tags.get("name:en")])
+    return dict(layout), dict(coords)
+
+
+def clean_time(r):
+    adjust = json.loads(r["last_time_desc"])["weekday"] if r["last_time_desc"] else [0] * 7
+    require(len(adjust) == 7 and all(v == 0 for v in adjust[:5]) and adjust[5] == adjust[6],
+            f"unknown calendar {r}")
+    return [int(r["line"]), r["name"].strip(), r["stat_id"].zfill(4), r["description"].strip(),
+            r["first_time"].strip(), r["last_time"].strip(), int(adjust[5]),
+            int(r["firstarrival_time"]), int(r["lastarrival_time"])]
+
+
+def timetables(fetch):
+    times, exchange = [], set()
+    for line in LINES:
+        raw = fetch.json(f"times{line}", f"{METROMAP}?func=fltime&line={line}")
+        times.extend(map(clean_time, raw))
+        connections = fetch.json(f"exchange{line}", f"{METROMAP}?func=exfltime&line1={line}")
+        exchange.update(tuple(clean_time(r)) for r in connections)
+    primary = {tuple(r) for r in times}
+    discrepant = sorted(exchange - primary)
+    return times, discrepant
+
+
+def running_times(fetch, topology):
+    """Extract directed seconds from contiguous runs of line stops in public plans."""
+    stops = {s["id"]: s["source_id"] for s in topology["stops"]}
+    edges = {(stops[r["from_stop_id"]], stops[r["to_stop_id"]]) for r in topology["segments"]}
+    needed = edges | {(b, a) for a, b in edges}
+    loops = {r["id"] for r in topology["lines"] if r["loop"]}
+    for pattern in topology["patterns"]:
+        if pattern["line_id"] in loops:
+            a, b = (stops[pattern["stop_ids"][i]] for i in (0, -1))
+            needed.update({(a, b), (b, a)})
+    seconds, queries = {}, set()
+
+    def sample(a, b):
+        if (a, b) in queries:
+            return
+        queries.add((a, b))
+        url = f"{BASE}/i/c?o={a}&d={b}&t=0"
+        try:
+            result = fetch.json(f"ride-{a}-{b}", url)
+        except (subprocess.CalledProcessError, json.JSONDecodeError):
+            return
+        for route in result.get("data", {}).get("list", []):
+            seq = [v.zfill(4) for v in route["psid"].split("-")]
+            offsets = list(map(int, route["pstm"].split("-")))
+            require(len(seq) == len(offsets), "planner offsets misaligned")
+            for u, v, start, end in zip(seq, seq[1:], offsets, offsets[1:]):
+                if (u, v) in needed and end > start:
+                    key = u + "-" + v
+                    seconds[key] = max(seconds.get(key, 0), end - start)
+
+    for pattern in topology["patterns"]:
+        ids = [stops[k] for k in pattern["stop_ids"]]
+        if (ids[-1], ids[0]) in needed:
+            ids.append(ids[0])
+        for direction in [ids, ids[::-1]]:
+            for start in range(0, len(direction) - 1, 12):
+                chunk = direction[start:start + 13]
+                if all(a + "-" + b in seconds for a, b in zip(chunk, chunk[1:])):
+                    continue
+                sample(chunk[0], chunk[-1])
+                for i in range(0, len(chunk) - 1, 4):
+                    part = chunk[i:i+5]
+                    if any(a + "-" + b not in seconds for a, b in zip(part, part[1:])):
+                        sample(part[0], part[-1])
+        print(pattern["id"], len(seconds), "directed times", flush=True)
+    for a, b in sorted(needed):
+        if a + "-" + b not in seconds:
+            sample(a, b)
+    require(len(seconds) >= len(needed) * .85, "insufficient second-level planner coverage")
+    return seconds
+
+
+def announcements(fetch):
+    listing = html.fromstring(fetch.get("notice", BASE + "/yygg/index.htm").decode("utf-8-sig"))
+    entries = {}
+    for a in listing.xpath('//a[contains(@href,"/yygg/")]'):
+        link = a.get("href")
+        title = "".join(a.text_content().split())
+        if not title or not re.fullmatch(r"/yygg/\d+\.htm", link):
+            continue
+        code = Path(link).stem
+        data = fetch.get("bulletin-" + code, BASE + link)
+        doc = html.fromstring(data.decode("utf-8-sig"))
+        body = "".join("".join(p.text_content().split()) for p in doc.xpath('//p'))
+        entries[code] = [title, hashlib.sha256(body.encode()).hexdigest()]
+    require(entries, "empty announcement list")
+    return entries
+
+
+def collect(fetch):
+    topology = {}
+    for layer in ["stations", "stops", "patterns", "lines", "segments", "transfers", "timetables"]:
+        data = fetch.json(layer + ".json", f"{OPENMETRO}/{layer}.json")
+        require(data["network_id"] == "cn-shanghai", f"wrong network in {layer}")
+        topology[layer] = data["records"]
+    times, discrepancies = timetables(fetch)
+    intervals_by_line, fixed = intervals(fetch.get("official.html", BASE + "/hcskb/index.htm"))
+    features = fetch.json("osmfull", "https://overpass-api.de/api/interpreter?" +
+                          urllib.parse.urlencode({"data": '[out:json][timeout:45];nwr["railway"="station"](30.6,120.90,31.65,122);out center;'}))
+    layout, coords = geometry(fetch.json("positions", METROMAP), features)
+    airport = html.fromstring(fetch.get("magairport", "https://www.shairport.com/cxf/index.html").decode("utf-8"))
+    require({"06:45-21:40", "07:02-21:42"}.issubset(set(re.findall(r"\d\d:\d\d-\d\d:\d\d", airport.text_content()))),
+            "maglev first/last changed")
+    maglev = fetch.get("cf.png", BASE + "/skin/timetable/cf-flt.png")
+    data = dict(openmetro=topology, times=times, discrepancies=discrepancies,
+                intervals=intervals_by_line, fixed=fixed, layout=layout, coords=coords,
+                osm_date=features["osm3s"]["timestamp_osm_base"],
+                notices=announcements(fetch), maglev_chart_sha256=hashlib.sha256(maglev).hexdigest(),
+                seconds=running_times(fetch, topology))
+    return data
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache", action="store_true", help="reuse already fetched files during development")
+    parser.add_argument("--output", type=Path, default=SNAPSHOT)
+    args = parser.parse_args()
+    data = collect(Fetcher(args.cache))
+    write_snapshot(data, args.output)
+    print(len(data["times"]), "time rows,", len(data["discrepancies"]), "exchange differences")
