@@ -161,17 +161,10 @@ extension MetroRouter {
                             value = leg.boarding.platform - end.door
                             ride = leg
                         } else {
-                            let duration: Int
-                            if departure == p.calls[position].last, let downstream = call.last {
-                                duration = downstream - departure
-                            } else {
-                                duration = call.elapsed - p.calls[position].elapsed
-                            }
-                            value = departure + duration
+                            ride = forwardRide(p, i: position, j: other, departure: departure, board: boarding)
+                            value = ride.arrival
                             if !candidate && value >= reached[oriented] { continue }
                             if affected(call.stop, start: value, end: value) { continue }
-                            ride = Ride(pattern: p.id, start: position, end: other, from: stop, to: call.stop,
-                                        boarding: boarding, arrival: value, duration: duration)
                         }
                         let better = reverse ? value > reached[oriented] : value < reached[oriented]
                         if !better && !candidate { continue }

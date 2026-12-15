@@ -152,6 +152,18 @@ public struct MetroRouter: Sendable {
         return (time, time == last ? .anchored(last) : .forecast(ready: earliest))
     }
 
+    func forwardRide(_ p: ServicePattern, i: Int, j: Int, departure: Int, board: Boarding) -> Ride {
+        let u = p.calls[i], v = p.calls[j]
+        let duration: Int
+        if departure == u.last, let downstream = v.last {
+            duration = downstream - departure
+        } else {
+            duration = v.elapsed - u.elapsed
+        }
+        return Ride(pattern: p.id, start: i, end: j, from: u.stop, to: v.stop,
+                    boarding: board, arrival: departure + duration, duration: duration)
+    }
+
     func backwardRide(_ p: ServicePattern, i: Int, j: Int, required: Int, lastTrain: Bool,
                       issue: inout MissingEvidence?) -> Ride? {
         let u = p.calls[i], v = p.calls[j]
