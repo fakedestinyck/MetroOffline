@@ -1,0 +1,314 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		AAAAAAAAAAAAAAAAAAAAAAA1 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					AAAAAAAAAAAAAAAAAAAAAAA2 = {CreatedOnToolsVersion = 27.2;};
+					AAAAAAAAAAAAAAAAAAAAAAA3 = {CreatedOnToolsVersion = 27.2; TestTargetID = AAAAAAAAAAAAAAAAAAAAAAA2;};
+				};
+			};
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA7;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = ( "zh-Hans", en, Base, );
+			mainGroup = AAAAAAAAAAAAAAAAAAAAAAA4;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (AAAAAAAAAAAAAAAAAAAAAA1E,);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AAAAAAAAAAAAAAAAAAAAAAA5;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (AAAAAAAAAAAAAAAAAAAAAAA2, AAAAAAAAAAAAAAAAAAAAAAA3,);
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA4 = {
+			isa = PBXGroup;
+			children = (AAAAAAAAAAAAAAAAAAAAAAAA, AAAAAAAAAAAAAAAAAAAAAAAB, AAAAAAAAAAAAAAAAAAAAAAA6, AAAAAAAAAAAAAAAAAAAAAAA5,);
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA5 = {
+			isa = PBXGroup;
+			children = (AAAAAAAAAAAAAAAAAAAAAAAC, AAAAAAAAAAAAAAAAAAAAAAAD,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA6 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Configuration/Info.plist;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAA1E = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ".";
+		};
+		AAAAAAAAAAAAAAAAAAAAAA1F = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAAAAAAAAAAAAAAAAAA1E;
+			productName = MetroCore;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA24 = {
+			isa = PBXBuildFile;
+			productRef = AAAAAAAAAAAAAAAAAAAAAA1F;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA20 = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAAAAAAAAAAAAAAAAAA1E;
+			productName = MetroStore;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA25 = {
+			isa = PBXBuildFile;
+			productRef = AAAAAAAAAAAAAAAAAAAAAA20;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA21 = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAAAAAAAAAAAAAAAAAA1E;
+			productName = MetroRouting;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA26 = {
+			isa = PBXBuildFile;
+			productRef = AAAAAAAAAAAAAAAAAAAAAA21;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA22 = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAAAAAAAAAAAAAAAAAA1E;
+			productName = MetroMapUI;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA27 = {
+			isa = PBXBuildFile;
+			productRef = AAAAAAAAAAAAAAAAAAAAAA22;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA23 = {
+			isa = XCSwiftPackageProductDependency;
+			package = AAAAAAAAAAAAAAAAAAAAAA1E;
+			productName = MetroUpdate;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA28 = {
+			isa = PBXBuildFile;
+			productRef = AAAAAAAAAAAAAAAAAAAAAA23;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA1C = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AAAAAAAAAAAAAAAAAAAAAAA1;
+			proxyType = 1;
+			remoteGlobalIDString = AAAAAAAAAAAAAAAAAAAAAAA2;
+			remoteInfo = MetroOffline;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA1D = {
+			isa = PBXTargetDependency;
+			target = AAAAAAAAAAAAAAAAAAAAAAA2;
+			targetProxy = AAAAAAAAAAAAAAAAAAAAAA1C;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA7 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA14, AAAAAAAAAAAAAAAAAAAAAA15,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA8 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA16, AAAAAAAAAAAAAAAAAAAAAA17,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA9 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA18, AAAAAAAAAAAAAAAAAAAAAA19,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAA = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAC = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			includeInIndex = 0;
+			path = MetroOffline.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA2 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA8;
+			buildPhases = (AAAAAAAAAAAAAAAAAAAAAAAE, AAAAAAAAAAAAAAAAAAAAAAAF, AAAAAAAAAAAAAAAAAAAAAA10,);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAAAAA,);
+			name = MetroOffline;
+			packageProductDependencies = (AAAAAAAAAAAAAAAAAAAAAA1F, AAAAAAAAAAAAAAAAAAAAAA20, AAAAAAAAAAAAAAAAAAAAAA21, AAAAAAAAAAAAAAAAAAAAAA22, AAAAAAAAAAAAAAAAAAAAAA23,);
+			productName = MetroOffline;
+			productReference = AAAAAAAAAAAAAAAAAAAAAAAC;
+			productType = "com.apple.product-type.application";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAE = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAF = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (AAAAAAAAAAAAAAAAAAAAAA24, AAAAAAAAAAAAAAAAAAAAAA25, AAAAAAAAAAAAAAAAAAAAAA26, AAAAAAAAAAAAAAAAAAAAAA27, AAAAAAAAAAAAAAAAAAAAAA28,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA10 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAB = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = MetroOfflineUITests;
+			sourceTree = "<group>";
+		};
+		AAAAAAAAAAAAAAAAAAAAAAAD = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.cfbundle;
+			includeInIndex = 0;
+			path = MetroOfflineUITests.xctest;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		AAAAAAAAAAAAAAAAAAAAAAA3 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAAA9;
+			buildPhases = (AAAAAAAAAAAAAAAAAAAAAA11, AAAAAAAAAAAAAAAAAAAAAA12, AAAAAAAAAAAAAAAAAAAAAA13,);
+			buildRules = ();
+			dependencies = (AAAAAAAAAAAAAAAAAAAAAA1D,);
+			fileSystemSynchronizedGroups = (AAAAAAAAAAAAAAAAAAAAAAAB,);
+			name = MetroOfflineUITests;
+			packageProductDependencies = ();
+			productName = MetroOfflineUITests;
+			productReference = AAAAAAAAAAAAAAAAAAAAAAAD;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		AAAAAAAAAAAAAAAAAAAAAA11 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA12 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA13 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA14 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA16 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.metrooffline.MetroOffline;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Configuration/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA18 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.metrooffline.MetroOfflineUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_TARGET_NAME = MetroOffline;
+			};
+			name = Debug;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA15 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA17 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.metrooffline.MetroOffline;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Configuration/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+			name = Release;
+		};
+		AAAAAAAAAAAAAAAAAAAAAA19 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.metrooffline.MetroOfflineUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				TEST_TARGET_NAME = MetroOffline;
+			};
+			name = Release;
+		};
+	};
+	rootObject = AAAAAAAAAAAAAAAAAAAAAAA1;
+}

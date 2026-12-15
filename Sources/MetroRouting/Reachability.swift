@@ -124,7 +124,7 @@ public enum RouteGoal: String, Sendable, CaseIterable {
     case fastest = "最短耗时", fewestChanges = "最少换乘", earliest = "最早到达"
 }
 
-public enum RouteRequest: Sendable {
+public enum RouteRequest: Sendable, Equatable {
     case depart(at: Int, goal: RouteGoal)
     case arrive(by: Int)
     case lastTrain

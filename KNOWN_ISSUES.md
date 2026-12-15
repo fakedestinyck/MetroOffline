@@ -32,3 +32,10 @@
 ## Phase 6 核验结果
 
 - Swift 6.4 对 Animatable 的非隔离访问有要求，镜头数据是 Sendable 值，已显式隔离绘制动画的值访问。网格命中及实际渲染测试通过。待集成后实机型模拟器逐屏检查。
+
+## Phase 7 核验结果
+
+- Swift 6 的动态 UIColor 回调一度继承 MainActor，SwiftUI 后台解析颜色可触发执行器断言。已明确 nonisolated 和 Sendable，Duo 深色实测切换约见、查站、末班通过。
+- jsl 匹配嘉善路和江苏路，cyl 匹配昌邑路、曹杨路和漕盈路，自动化曾误选首行。按城市稳定站点键点选，再验证工位、住家及散场上限。查询仍使用真实首字母输入。验收排除早期错误样本。
+- Duo 开启内屏后 XCTest 默认附件可能仍是已熄灭的外屏。检查点由 Scripts/simulator_checks.py 同步指定活动 display 保存原始 PNG。
+- 首屏安全区色带、候选卡底部裁切和过长的时间轴已迭代。Debug 模拟器未优化计算曾达 59.3 ms，Phase 8 将单独复测性能、姿态连续性与长标签。

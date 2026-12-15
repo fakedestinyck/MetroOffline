@@ -1,0 +1,48 @@
+import Foundation
+import Testing
+import MetroMapUI
+
+struct FoldTests {
+    @Test func outerAndInner() {
+        let phone = FoldPostureContext(size: CGSize(width: 356, height: 743))
+        #expect(phone.posture == .compact)
+        for height: CGFloat in [116, 422, 642] {
+            let parts = phone.regions(sheet: height, meetup: false)
+            #expect(parts.map.maxY == parts.panel.minY)
+            #expect(parts.panel.height == height)
+        }
+        let inner = FoldPostureContext(size: CGSize(width: 1000, height: 760))
+        #expect(inner.posture == .expanded)
+        #expect(inner.regions(sheet: 422, meetup: false).map.width == 550)
+        let meeting = inner.regions(sheet: 422, meetup: true, header: 90)
+        #expect(meeting.map.size == CGSize(width: 380, height: 670))
+        #expect(meeting.panel.minY == 90)
+        #expect(meeting.panel.maxX == 1000)
+    }
+
+    @Test(arguments: [CGRect(x: 358, y: 0, width: 0, height: 820),
+                      CGRect(x: 317, y: 0, width: 32, height: 820),
+                      CGRect(x: 0, y: 392, width: 740, height: 1),
+                      CGRect(x: 0, y: 383, width: 740, height: 44)])
+    func hinge(_ band: CGRect) {
+        let context = FoldPostureContext(size: CGSize(width: 740, height: 820), division: band)
+        let vertical = band.height > band.width
+        #expect(context.posture == (vertical ? .book : .tabletop))
+        for meeting in [true, false] {
+            let (map, panel) = context.regions(sheet: 400, meetup: meeting, header: 90)
+            #expect(!map.intersects(band) || map.intersection(band).isEmpty)
+            #expect(!panel.intersects(band) || panel.intersection(band).isEmpty)
+            #expect((vertical ? panel.minX - map.maxX : panel.minY - map.maxY) >= 28)
+            #expect(panel.maxX == 740 && panel.maxY == 820)
+        }
+    }
+
+    @Test func cameraAndSplitWindow() {
+        let size = CGSize(width: 440, height: 691)
+        let context = FoldPostureContext(size: size, occlusions: [CGRect(x: 135, y: -10, width: 170, height: 32)])
+        #expect(context.bounds.minY == 22)
+        #expect(context.posture == .compact)
+        let rotated = FoldPostureContext(size: CGSize(width: 691, height: 440))
+        #expect(rotated.posture == .expanded)
+    }
+}

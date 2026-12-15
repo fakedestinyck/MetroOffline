@@ -45,7 +45,9 @@ public struct MapContent: Sendable {
         content.highlight = [id]
         content.focus = map.graph.stops.filter { $0.line == id }.map(\.station)
         content.summary = map.graph.lines[id].name
-        for key in content.focus where map.termini.contains(key) {
+        let ends = map.graph.patterns.filter { $0.line == id && $0.kind == .regular }
+            .flatMap { [$0.calls[0].stop, $0.calls.last!.stop] }
+        for key in Set(ends.map { map.graph.stops[$0].station }).sorted() {
             content.pins.append(Pin(id: key, title: map.graph.stations[key].name, subtitle: "", style: .change))
         }
         return content

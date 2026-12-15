@@ -1,0 +1,81 @@
+import SwiftUI
+
+/// Coordinates are local to the GeometryReader, after the system safe area.
+public struct FoldPostureContext: Equatable, Sendable {
+    public enum Posture: Sendable { case compact, expanded, book, tabletop }
+    public let posture: Posture
+    public let bounds: CGRect
+    public let exclusion: CGRect
+
+    public init(size: CGSize, division: CGRect? = nil, occlusions: [CGRect] = []) {
+        var safe = CGRect(origin: .zero, size: size)
+        for obstruction in occlusions {
+            let rect = safe.intersection(obstruction)
+            if rect.isNull || rect.isEmpty { continue }
+            // Keep the largest unobstructed rectangle, including on an off-centre camera cutout.
+            let candidates = [
+                safe.divided(atDistance: rect.maxX-safe.minX, from: .minXEdge).remainder,
+                safe.divided(atDistance: rect.maxY-safe.minY, from: .minYEdge).remainder,
+                safe.divided(atDistance: safe.maxX-rect.minX, from: .maxXEdge).remainder,
+                safe.divided(atDistance: safe.maxY-rect.minY, from: .maxYEdge).remainder
+            ]
+            safe = candidates.max { $0.width*$0.height < $1.width*$1.height }!
+        }
+        bounds = safe
+        if let division, !division.intersection(safe).isNull {
+            let vertical = division.height > division.width
+            let pad = max(0, (28 - min(division.width, division.height))/2)
+            let band = division.insetBy(dx: vertical ? -pad : 0, dy: vertical ? 0 : -pad)
+            exclusion = band.intersection(safe)
+            posture = vertical ? .book : .tabletop
+        } else {
+            exclusion = .null
+            posture = safe.width >= 640 || (safe.width >= 555 && safe.height < 450) ? .expanded : .compact
+        }
+    }
+
+    @MainActor public init(_ geometry: GeometryProxy) {
+        if #available(iOS 27.1, macOS 27.1, *) {
+            func rect(_ region: ReservedRegion) -> CGRect {
+                let r = region.frame, m = region.margins
+                return CGRect(x: r.minX-m.leading, y: r.minY-m.top,
+                              width: r.width+m.leading+m.trailing, height: r.height+m.top+m.bottom)
+            }
+            self.init(size: geometry.size,
+                      division: geometry.reservedRegions(kind: .division).first(where: \.isActive).map(rect),
+                      occlusions: geometry.reservedRegions(kind: .occlusion).filter(\.isActive).map(rect))
+        } else {
+            self.init(size: geometry.size)
+        }
+    }
+
+    public func regions(sheet: CGFloat, meetup: Bool, header: CGFloat = 0) -> (map: CGRect, panel: CGRect) {
+        var map = bounds, panel = bounds
+        switch posture {
+        case .compact:
+            let height = min(bounds.height, max(0, sheet))
+            map.size.height -= height
+            panel.origin.y += map.height
+            panel.size.height = height
+        case .expanded:
+            let offset = min(header, bounds.height)
+            let target = max(min(bounds.width * 0.55, bounds.width - 360), bounds.width * 0.4)
+            map.size.width = (meetup ? bounds.width * 0.38 : target).rounded()
+            map.origin.y += offset
+            map.size.height -= offset
+            panel.origin.x += map.width
+            panel.size.width -= map.width
+            panel.origin.y += offset
+            panel.size.height -= offset
+        case .book:
+            map.size.width = exclusion.minX - bounds.minX
+            panel.origin.x = exclusion.maxX
+            panel.size.width = bounds.maxX - exclusion.maxX
+        case .tabletop:
+            map.size.height = exclusion.minY - bounds.minY
+            panel.origin.y = exclusion.maxY
+            panel.size.height = bounds.maxY - exclusion.maxY
+        }
+        return (map, panel)
+    }
+}
