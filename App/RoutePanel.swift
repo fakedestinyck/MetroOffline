@@ -6,8 +6,10 @@ import MetroRouting
 struct RoutePanel: View {
     @Environment(MetroSession.self) var model
     @Environment(\.accessibilityReduceMotion) var reduced
+    @Environment(\.dynamicTypeSize) var type
     let width: CGFloat
     let compact: Bool
+    @State private var comparing = false
 
     var body: some View {
         if !compact && model.trip != nil { RouteHeader() }
@@ -24,7 +26,7 @@ struct RoutePanel: View {
                 if let index = model.comparison {
                     Comparison(index: index, trip: model.trips[index], selected: trip)
                 }
-                choices
+                choices.padding(.top, 16)
             }
             if let router = model.router {
                 JourneyTimeline(router: router, trip: trip, width: width)
@@ -46,27 +48,37 @@ struct RoutePanel: View {
 
     @ViewBuilder private var choices: some View {
         if model.trips.count > 1 {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    let order = model.routeOrder
-                    let options = model.trips
-                    LazyHStack(alignment: .top, spacing: 8) {
-                        ForEach(order, id: \.self) { index in
-                            Choice(index: index, trip: options[index], width: max(175, (width-8)/2))
-                                .id(index)
-                        }
-                    }
-                    .scrollTargetLayout()
+            if type.isAccessibilitySize {
+                DisclosureGroup(isExpanded: $comparing) {
+                    LazyVStack(spacing: 8) { options(width: width) }
+                } label: {
+                    Text("比较 \(model.trips.count) 条路线").font(.step)
                 }
-                .scrollTargetBehavior(.viewAligned)
-                .scrollIndicators(.hidden)
-                .accessibilityIdentifier("routeChoices")
-                .onChange(of: model.selection, initial: true) {
-                    withAnimation(reduced ? nil : .spring(response: 0.28, dampingFraction: 1)) {
-                        proxy.scrollTo(model.selection, anchor: .leading)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal) {
+                        HStack(alignment: .top, spacing: 8) {
+                            options(width: max(155, (width-8)/2))
+                        }
+                        .scrollTargetLayout()
+                    }
+                    .scrollTargetBehavior(.viewAligned)
+                    .scrollIndicators(.hidden)
+                    .accessibilityIdentifier("routeChoices")
+                    .onChange(of: model.selection, initial: true) {
+                        withAnimation(reduced ? nil : .spring(response: 0.28, dampingFraction: 1)) {
+                            proxy.scrollTo(model.selection, anchor: .leading)
+                        }
                     }
                 }
             }
+        }
+    }
+
+    private func options(width: CGFloat) -> some View {
+        let trips = model.trips
+        return ForEach(model.routeOrder, id: \.self) { index in
+            Choice(index: index, trip: trips[index], width: width).id(index)
         }
     }
 }
@@ -197,6 +209,7 @@ private struct RouteOptions: View {
                     .font(.caption.weight(.semibold)).foregroundStyle(Color.action).fixedSize()
                     .padding(.vertical, 6)
             }
+            .accessibilityIdentifier("routeGoal")
         }
         Spacer(minLength: 0)
         if model.routeTime != .now {
@@ -208,12 +221,14 @@ private struct RouteOptions: View {
 }
 
 struct Shortcuts: View {
+    @Environment(\.dynamicTypeSize) var type
     @Environment(MetroSession.self) var model
     let width: CGFloat
 
     var body: some View {
         let saved = model.graph.search("", profile: model.profile)
-        HStack(spacing: 8) {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             Button { model.search(.explore) } label: {
                 Label("查车站与线路", systemImage: "magnifyingglass").font(.step)
                     .frame(maxWidth: .infinity).surface(padding: 10, radius: 11)
@@ -274,6 +289,7 @@ struct LineGrid: View {
 private struct Choice: View {
     @Environment(MetroSession.self) var model
     @Environment(\.accessibilityReduceMotion) var reduced
+    @Environment(\.dynamicTypeSize) var type
     let index: Int
     let trip: Journey
     let width: CGFloat
@@ -291,23 +307,38 @@ private struct Choice: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
-                    Text(clock(latest ? trip.entry : trip.arrival)).font(.station)
-                    Text(latest ? "进站" : "抵达").font(.meta)
-                    Spacer(minLength: 0)
+                let row = type > .large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) :
+                    AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 5))
+                row {
+                    let time = clock(latest ? trip.entry : trip.arrival)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(time).font(.station)
+                            Text(latest ? "进站" : "抵达").font(.meta)
+                        }.fixedSize()
+                        Text(time).font(.station).fixedSize()
+                    }
+                    if type <= .large { Spacer(minLength: 0) }
                     if latest, index == 0, let peer = model.comparison,
                        trip.entry > model.trips[model.selection == 0 ? peer : model.selection].entry {
                         let interval = trip.entry - model.trips[model.selection == 0 ? peer : model.selection].entry
                         Tag(.gain, "+" + departureGain(interval)).fixedSize()
                     } else {
-                        Text(minutes(trip.duration)).foregroundStyle(Color.subInk).font(.meta)
+                        Text(minutes(trip.duration)).foregroundStyle(Color.subInk).font(.meta).fixedSize()
                     }
                 }
                 .frame(minHeight: 21)
-                ViewThatFits(in: .horizontal) {
-                    Text(corridor + (key.isEmpty ? " 直达" : " · " + key)).fixedSize()
-                    if let first = via.first { Text(corridor + " · " + first).fixedSize() }
-                    Text(corridor + " · " + minutes(trip.duration))
+                let detail = corridor + (key.isEmpty ? " 直达" : " · " + key)
+                Group {
+                    if type.isAccessibilitySize {
+                        Text(detail).fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            Text(detail).fixedSize()
+                            if let first = via.first { Text(corridor + " · " + first).fixedSize() }
+                            Text(corridor + " · " + minutes(trip.duration))
+                        }
+                    }
                 }.font(.meta).foregroundStyle(Color.subInk).multilineTextAlignment(.leading)
             }
             .frame(width: width-20, alignment: .leading)
@@ -328,33 +359,38 @@ private struct RouteSummary: View {
 
     var body: some View {
         let latest = model.mode == .last
-        let count = trip.transferCount == 0 ? "直达" : "换乘\(trip.transferCount)次"
-        let elapsed = "全程 \(minutes(trip.duration)) · " + count
-        VStack(alignment: .leading, spacing: 9) {
-            if compact || !latest {
-                ViewThatFits(in: .horizontal) {
-                    HStack { Evidence(trip: trip).fixedSize(); Spacer(); Text(elapsed).fixedSize() }
-                    VStack(alignment: .leading) { Evidence(trip: trip); Text(elapsed) }
-                }
-                .font(.meta).foregroundStyle(Color.subInk)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .bottom, spacing: 12) { metrics }
-                VStack(alignment: .leading, spacing: 8) { metrics }
-            }
+        VStack(alignment: .leading, spacing: compact ? 7 : 9) {
+            let showEvidence = compact || !latest
+            if showEvidence && !type.isAccessibilitySize { evidence }
+            let inline = width >= 314 && type <= .large
+            let layout = inline ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 7)) :
+                AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            layout { metrics(inline: inline) }
+            if showEvidence && type.isAccessibilitySize { evidence }
             if compact {
                 Rule()
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(trip.rides.indices, id: \.self) { index in
                         let ride = trip.rides[index]
                         let p = model.graph.patterns[ride.pattern]
-                        HStack(spacing: 6) {
+                        let layout = type.isAccessibilitySize ?
+                            AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) :
+                            AnyLayout(HStackLayout(spacing: 6))
+                        layout {
                             LineBadge(model.graph.lines[p.line])
-                            Text("\(p.direction)方向 · \(ride.stops)站 · \(ride.boarding.summary)")
-                                .fixedSize(horizontal: false, vertical: true)
+                            if trip.transferCount > 1 {
+                                let stop = model.graph.stops[ride.to]
+                                let destination = model.graph.stations[stop.station].name
+                                Text("\(p.direction) · \(ride.stops)站至\(destination)").fixedSize(horizontal: false, vertical: true)
+                                if !type.isAccessibilitySize { Spacer(minLength: 0) }
+                                Text(ride.boarding.summary).font(.meta).foregroundStyle(Color.subInk)
+                            } else {
+                                Text("\(p.direction)方向 · \(ride.stops)站 · \(ride.boarding.summary)")
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .font(.caption.weight(.semibold))
-                        if index < trip.changes.count {
+                        if trip.transferCount == 1 && index == 0 {
                             let change = trip.changes[index]
                             let stop = model.graph.stops[ride.to]
                             let place = model.graph.stations[stop.station].name
@@ -374,27 +410,37 @@ private struct RouteSummary: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(selected: compact)
+        .surface(selected: compact, padding: compact ? 10 : 12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("summary")
     }
 
-    @ViewBuilder private var metrics: some View {
+    private var evidence: some View {
+        let count = trip.transferCount == 0 ? "直达" : "换乘\(trip.transferCount)次"
+        let elapsed = "全程 \(minutes(trip.duration)) · " + count
+        return ViewThatFits(in: .horizontal) {
+            HStack { Evidence(trip: trip).fixedSize(); Spacer(); Text(elapsed).fixedSize() }
+            VStack(alignment: .leading) { Evidence(trip: trip); Text(elapsed) }
+        }
+        .font(.meta).foregroundStyle(Color.subInk)
+    }
+
+    @ViewBuilder private func metrics(inline: Bool) -> some View {
         let latest = model.mode == .last
         let showTag = !compact && latest
         Metric(clock(trip.entry), latest ? "建议最晚进站" : "出发进站", hero: latest)
             .accessibilityIdentifier("entry")
-        if type <= .xxLarge && width > 290 {
+        if inline {
             Rectangle().fill(Color.hairline).frame(width: 0.7, height: 34).padding(.bottom, 5)
         }
         if latest {
             Metric(clock(trip.platform), "站台候车截止").accessibilityIdentifier("platform")
         }
-        Spacer(minLength: 0)
+        if inline { Spacer(minLength: 0) }
         if showTag {
-            Evidence(trip: trip)
+            Evidence(trip: trip, concise: width < 350)
         } else {
-            Metric(clock(trip.arrival), latest ? "预计抵达" : "抵达终点", hero: !latest, trailing: true)
+            Metric(clock(trip.arrival), latest ? "预计抵达" : "抵达终点", hero: !latest, trailing: inline)
         }
     }
 }
@@ -425,45 +471,75 @@ private func departureGain(_ seconds: Int) -> String {
 }
 
 private struct Comparison: View {
+    @Environment(\.dynamicTypeSize) var type
     @Environment(MetroSession.self) var model
     let index: Int
     let trip, selected: Journey
 
     var body: some View {
         let gain = trip.entry - selected.entry
-        let first = trip.rides[0]
-        let via = model.graph.stations[model.graph.stops[first.to].station]
+        let row = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5)) :
+            AnyLayout(HStackLayout(spacing: 5))
         return Button {
             model.selection = index
             model.camera = MapCamera()
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { tag(gain); confidence; Spacer(minLength: 6); deadline(trip) }
                     HStack { tag(gain); Spacer(minLength: 6); deadline(trip) }
                     VStack(alignment: .leading) { tag(gain); deadline(trip) }
                 }
-                HStack(spacing: 5) {
-                    LineBadge(model.graph.lines[model.graph.stops[first.from].line])
-                    Text(trip.rides.count == 1 ? "直达" : "→ " + via.name + " → " + trip.lineCodes(model.graph).dropFirst().joined(separator: " → ") + "号线")
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 4)
-                    Text(minutes(trip.duration)).foregroundStyle(Color.subInk)
+                row {
+                    ViewThatFits(in: .horizontal) {
+                        corridor(stationNames: true)
+                        corridor(stationNames: false)
+                        Text(trip.rides.map { model.graph.lines[model.graph.patterns[$0.pattern].line].name }
+                            .joined(separator: " → ")).multilineTextAlignment(.leading)
+                    }
+                    if !type.isAccessibilitySize { Spacer(minLength: 4) }
+                    Text(minutes(trip.duration)).foregroundStyle(Color.subInk).fixedSize()
                 }.font(.caption.weight(.semibold))
             }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .surface(padding: 10)
         }
         .accessibilityIdentifier("compare")
+    }
+
+    private func corridor(stationNames: Bool) -> some View {
+        HStack(spacing: 5) {
+            ForEach(trip.rides.indices, id: \.self) { i in
+                if i > 0 {
+                    if stationNames {
+                        let transfer = model.graph.stops[trip.rides[i].from].station
+                        Text(model.graph.stations[transfer].name).font(.meta)
+                    } else {
+                        Image(systemName: "arrow.right").font(.caption2).foregroundStyle(Color.subInk)
+                    }
+                }
+                let p = model.graph.patterns[trip.rides[i].pattern]
+                LineBadge(model.graph.lines[p.line], p.kind == .extended ? " 延时" : "")
+            }
+            if trip.transferCount == 0 { Text("直达") }
+        }.fixedSize()
     }
 
     private func deadline(_ trip: Journey) -> some View {
         Text(clock(trip.entry) + " 进站").font(.subheadline.bold()).fixedSize()
     }
 
+    @ViewBuilder private var confidence: some View {
+        if trip.confidence == .exact { Tag(.exact, "精确时刻").fixedSize() }
+        if trip.confidence == .conservativeBound { Tag(.bound, "保守推算").fixedSize() }
+    }
+
     @ViewBuilder private func tag(_ gain: Int) -> some View {
         if gain > 0 {
-            Tag(.gain, "可晚出发 +\(departureGain(gain))").fixedSize()
+            Tag(.gain, "可晚出发 +\(departureGain(gain))")
         } else if gain < 0 {
-            Tag(.gain, "当前可晚出发 +\(departureGain(-gain))").fixedSize()
+            Tag(.gain, "当前可晚出发 +\(departureGain(-gain))")
         } else {
             Text("另一条路线").font(.meta)
         }

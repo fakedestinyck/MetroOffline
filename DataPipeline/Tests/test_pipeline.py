@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build import BUNDLE, audit_sources, build, compile_city, settings, validate
-from sources import read_snapshot
+from sources import geometry, read_snapshot
 from services import Service, clock
 
 
@@ -80,6 +80,17 @@ class PipelineTests(unittest.TestCase):
             point[1] = 0
         with self.assertRaisesRegex(ValueError, "outside city"):
             self.compile()
+
+    def test_coordinate_reuse_requires_identical_stations(self):
+        locations = {"levels": [{"locations": [{"title": name, "x": x, "y": y}
+                     for name, points in self.source["layout"].items() for x, y in points]}]}
+        times = self.source["times"]
+        _, coords, stamp = geometry(locations, None, times)
+        self.assertEqual(coords, self.source["coords"])
+        self.assertEqual(stamp, self.source["osm_date"])
+        times[0][2] = "new-code"
+        with self.assertRaisesRegex(ValueError, "new station inventory"):
+            geometry(locations, None, times)
 
     def test_bad_time(self):
         with self.assertRaisesRegex(ValueError, "reversed"):

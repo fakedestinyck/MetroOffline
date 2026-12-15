@@ -48,6 +48,13 @@ nonisolated struct PlanInput: Equatable, Sendable {
     let travel: TravelPreferences
     let kind: Kind
 
+    func refreshesDeparture(_ prior: PlanInput?) -> Bool {
+        guard let prior, day == prior.day, travel == prior.travel,
+              case let .route(from, to, .depart(_, goal)) = kind,
+              case let .route(oldFrom, oldTo, .depart(_, oldGoal)) = prior.kind else { return false }
+        return from == oldFrom && to == oldTo && goal == oldGoal
+    }
+
     @concurrent func compute(_ graph: TransitGraphSnapshot) async -> (MetroRouter, RouteResults?, MeetupSolution?) {
         let router = MetroRouter(graph: graph, day: day, preferences: travel)
         switch kind {
@@ -100,6 +107,7 @@ nonisolated struct PlanInput: Equatable, Sendable {
     var meetupGoal = MeetupGoal.balanced
     var merge = false
     var computing = false
+    private var completedPlan: PlanInput?
     var mirror: String {
         didSet { UserDefaults.standard.set(mirror, forKey: "mirror." + graph.cityID) }
     }
@@ -150,22 +158,36 @@ nonisolated struct PlanInput: Equatable, Sendable {
     }
 
     func solve(_ input: PlanInput?) async {
-        selection = 0
-        meetingIndex = 0
-        trips = []
-        routes = nil
-        meetings = []
-        solution = nil
-        camera = MapCamera()
+        // A scene can become active again during folding. Refresh live times in place.
+        let refresh = routeTime == .now && input?.refreshesDeparture(completedPlan) == true
+        if !refresh {
+            completedPlan = nil
+            selection = 0
+            meetingIndex = 0
+            trips = []
+            routes = nil
+            meetings = []
+            solution = nil
+            camera = MapCamera()
+        }
         computing = input != nil
         guard let input else { return }
         let output = await input.compute(graph)
         guard !Task.isCancelled else { return }
+        let options = output.1?.all ?? []
+        if refresh, let current = trip {
+            selection = options.firstIndex { option in
+                option.rides.elementsEqual(current.rides) {
+                    $0.pattern == $1.pattern && $0.from == $1.from && $0.to == $1.to
+                }
+            } ?? 0
+        }
         router = output.0
         routes = output.1
         solution = output.2
-        trips = routes?.all ?? []
-        rank()
+        trips = options
+        if solution != nil { rank() }
+        completedPlan = input
         computing = false
     }
 

@@ -2,10 +2,20 @@ import SwiftUI
 
 /// Coordinates are local to the GeometryReader, after the system safe area.
 public struct FoldPostureContext: Equatable, Sendable {
-    public enum Posture: Sendable { case compact, expanded, book, tabletop }
+    public enum Posture: String, Sendable, CaseIterable { case compact, expanded, book, tabletop }
     public let posture: Posture
     public let bounds: CGRect
     public let exclusion: CGRect
+
+    public init(simulating posture: Posture, in size: CGSize) {
+        bounds = CGRect(origin: .zero, size: size)
+        self.posture = posture
+        switch posture {
+        case .compact, .expanded: exclusion = .null
+        case .book: exclusion = CGRect(x: size.width/2-14, y: 0, width: 28, height: size.height)
+        case .tabletop: exclusion = CGRect(x: 0, y: size.height/2-14, width: size.width, height: 28)
+        }
+    }
 
     public init(size: CGSize, division: CGRect? = nil, occlusions: [CGRect] = []) {
         var safe = CGRect(origin: .zero, size: size)

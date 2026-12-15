@@ -59,6 +59,14 @@ import Testing
                 #expect(CGRect(origin: .zero, size: viewport).contains(point))
             }
         }
+        let meeting = try #require(r.meetup(dinner(r.graph)).candidates.first { r.graph.stations[$0.id].name == "昌邑路" })
+        let meetup = MapContent.meeting(meeting, rank: 1, in: map)
+        let panel = CGSize(width: 330, height: 535)
+        let view = map.fit(meetup.focus, size: panel)
+        for pin in meetup.pins {
+            let center = view.screen(map.points[pin.id], size: panel)
+            #expect(center.x > 9 && center.x <= panel.width - 56)
+        }
     }
 
     @MainActor @Test func renderCanvas() throws {
@@ -67,9 +75,37 @@ import Testing
         let plans = try r.plans("中科路","上海财经大学")
         let route = try #require(plans.frontier.first)
         let content = MapContent.route(route, in: map)
+        #expect(content.pins.contains { $0.title == "莲溪路" && $0.subtitle.contains("3.5分") })
         let canvas = TransitMap(layout: map, content: content, camera: .constant(MapCamera())) { _ in }
             .frame(width: 390, height: 370)
         let bitmap = try #require(ImageRenderer(content: canvas).cgImage)
         #expect(bitmap.width == 390 && bitmap.height == 370)
     }
+
+    #if !DEBUG
+    /// A repeatable drawing workload, independent of the display's refresh rate.
+    @MainActor @Test func rasterTiming() throws {
+        let r = try testRouter()
+        let map = MapLayout(graph: r.graph)
+        let trip = try #require(r.plans("上海火车站", "上海财经大学").frontier.first)
+        let meeting = try #require(r.meetup(dinner(r.graph)).ranked(by: .balanced).first)
+        for layer in [MapContent(), .route(trip, in: map), .meeting(meeting, rank: 1, in: map)] {
+            let camera = map.fit(layer.focus, size: size)
+            var times: [Double] = []
+            for step in 0...40 {
+                let moved = camera.pan(CGSize(width: Double(step)-20, height: 0))
+                let start = ContinuousClock.now
+                let canvas = TransitMap(layout: map, content: layer, camera: .constant(moved)) { _ in }
+                    .frame(width: size.width, height: size.height)
+                let renderer = ImageRenderer(content: canvas)
+                renderer.scale = 2
+                let frame = renderer.cgImage
+                if step > 0 { times.append(milliseconds(start.duration(to: .now))) }
+                #expect(frame?.width == 960 && frame?.height == 840)
+            }
+            times.sort()
+            print("Canvas 2x \(layer.summary) n=40 median \(times[20]) p95 \(times[38]) ms")
+        }
+    }
+    #endif
 }

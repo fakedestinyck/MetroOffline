@@ -25,11 +25,20 @@ struct JourneyTimeline: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             event(trip.entry, tint: .ink, filled: true) {
-                Text(g.stations[trip.origin].name + " 进站").font(.step)
+                let approach = trip.outsideApproach(g)
+                let entrance = g.stops[trip.rides[0].from]
+                let line = approach == nil ? "" : " · " + g.lines[entrance.line].name
+                Text(g.stations[trip.origin].name + line + " 进站").font(.step)
                 let gate = trip.gate > 0 ? "提前\(span(trip.gate))停检 + " : ""
-                let door = g.stops[trip.rides[0].from].door
+                let door = entrance.door
                 Text(gate + "站厅至站台\(span(trip.entranceWalk))" + (door > 0 ? " + 提前\(span(door))关门" : ""))
                     .font(.meta).foregroundStyle(Color.subInk)
+                if let edge = approach {
+                    let source = g.lines[g.stops[edge.from].line].name
+                    let security = edge.security > 0 ? " + 安检\(span(edge.security))" : ""
+                    Text("从\(source)出站另走\(span(router.preferences.walkTime(edge)))" + security)
+                        .font(.meta).foregroundStyle(Color.special)
+                }
             }
             ForEach(trip.rides.indices, id: \.self) { i in
                 let ride = trip.rides[i]
@@ -59,15 +68,19 @@ struct JourneyTimeline: View {
         let advice = router.advice(for: ride)
         let color = Color(metroHex: line.background)
         let station = g.stations[g.stops[ride.to].station].name
-        return event(ride.boarding.platform, tint: color, bar: true) {
-            HStack(alignment: .top, spacing: 6) {
+        let timeInk: Color = latest ? (ride.boarding.gap == nil ? .confirmed : .caution) : .ink
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) :
+            AnyLayout(HStackLayout(alignment: .top, spacing: 6))
+        return event(ride.boarding.platform, tint: color, bar: true, timeInk: timeInk) {
+            layout {
                 LineBadge(line, p.kind == .extended ? " 延时" : "")
-                Text("\(p.direction)方向 · \(ride.stops)站（\(minutes(ride.duration))）")
+                Text("\(p.direction)方向 · \(ride.stops)站 · \(minutes(ride.duration))")
                     .font(.system(.footnote, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
             }
             switch ride.boarding {
             case .window(let safe, let limit):
-                Text("候车截止 · 搭 ≤\(clock(limit)) 发车 · 间隔 ≤\(span(limit-safe))")
+                let separator = type.isAccessibilitySize ? "\n" : " · "
+                Text(["候车截止", "搭 ≤\(clock(limit)) 发车", "间隔 ≤\(span(limit-safe))"].joined(separator: separator))
                     .foregroundStyle(Color.caution).font(.meta)
             case .anchored(let time):
                 let end = time == p.calls[ride.start].last && !p.kind.scheduled
@@ -93,18 +106,22 @@ struct JourneyTimeline: View {
 
     private func transferStep(_ ride: Ride, _ change: Change, index: Int) -> some View {
         let station = g.stations[g.stops[ride.to].station]
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) :
+            AnyLayout(HStackLayout(spacing: 4))
         return event(ride.arrival, tint: .subInk) {
             Button {
                 withAnimation(reduced ? nil : .spring(response: 0.38, dampingFraction: 0.94)) {
                     model.focus(station.id)
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Text(station.name + " 换乘").font(.step)
-                    Image(systemName: "scope").font(.caption).foregroundStyle(Color.faint)
-                    Spacer(minLength: 0)
+                layout {
+                    HStack(spacing: 4) {
+                        Text(station.name + " 换乘").font(.step)
+                        Image(systemName: "scope").font(.caption).foregroundStyle(Color.faint)
+                    }
+                    if !type.isAccessibilitySize { Spacer(minLength: 0) }
                     if latest { Slack(change: change) }
-                }.contentShape(Rectangle())
+                }.multilineTextAlignment(.leading).contentShape(Rectangle())
             }
             .accessibilityIdentifier("transfer.\(index)")
             .accessibilityHint("在地图上定位")
@@ -112,8 +129,9 @@ struct JourneyTimeline: View {
                 let security = change.security == 0 ? "免安检" : "安检" + span(change.security)
                 Tag(.outside, "出站换乘 · " + security + (change.gate == 0 ? "" : " + 停检\(span(change.gate))"))
             }
-            Text("\(change.kind) \(span(change.walk))" + (change.personalized ? "（个人）" : "") +
-                 " + 安全余量 \(span(change.margin))")
+            let separator = type.isAccessibilitySize ? "\n" : " + "
+            Text("\(change.kind) \(span(change.walk))" + (change.personalized ? " · 个人" : "") +
+                 separator + "安全余量 \(span(change.margin))")
                 .font(.meta).foregroundStyle(Color.subInk)
             if change.uncertainty > 0 {
                 Text("统一估算 · 另加\(span(change.uncertainty))换乘缓冲").font(.meta).foregroundStyle(Color.caution)
@@ -130,13 +148,14 @@ struct JourneyTimeline: View {
                     Text("错过可改搭\(g.lines[fallback].name) · \(clock(time)) 前到站台")
                         .font(.meta).foregroundStyle(Color.confirmed)
                 } else {
-                    Text("错过后无已确认的地铁兜底路线").font(.meta).foregroundStyle(Color.caution)
+                    Text(type.isAccessibilitySize ? "错过后无可靠备选" : "错过后无已确认的地铁兜底路线")
+                        .font(.meta).foregroundStyle(Color.caution)
                 }
             }
         }
     }
 
-    private func event<Body: View>(_ time: Int, tint: Color, filled: Bool = false, bar: Bool = false,
+    private func event<Body: View>(_ time: Int, tint: Color, filled: Bool = false, bar: Bool = false, timeInk: Color? = nil,
                                    @ViewBuilder detail: () -> Body) -> some View {
         let inline = !type.isAccessibilitySize && width > 290
         let layout = inline ? AnyLayout(HStackLayout(alignment: .top, spacing: 9)) :
@@ -144,9 +163,9 @@ struct JourneyTimeline: View {
         let next = trip.arrival >= 86400
         return layout {
             Text(clock(time)).font(.system(size: timeSize, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(bar ? Color.ink : tint)
-                .frame(width: timeSize*(next ? 4 : 3), alignment: .trailing)
+                .foregroundStyle(timeInk ?? tint)
                 .fixedSize()
+                .frame(width: inline ? timeSize*(next ? 4 : 3) : nil, alignment: .trailing)
             VStack(alignment: .leading, spacing: 3) {
                 detail()
             }

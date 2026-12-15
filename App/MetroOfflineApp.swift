@@ -112,6 +112,8 @@ struct Services {
             if let pack = try await load() {
                 try await activate(pack, services: model.services)
             } else { model.updateStatus = "已是最新版本" }
+        } catch URLError.notConnectedToInternet {
+            model.updateStatus = "当前离线，继续使用已验证的离线包"
         } catch {
             model.updateStatus = error.localizedDescription
         }

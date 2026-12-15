@@ -278,6 +278,64 @@ extension Journey {
 }
 
 @Suite struct NetworkChecks {
+    @Test func averageOnlyIsNotALastTrainGuarantee() throws {
+        let router = try testRouter()
+        let result = try router.plans("汇臻路", "上海财经大学")
+        #expect(result.issue == .missingHeadway)
+        #expect(result.confidence == .insufficientData)
+        #expect(result.all.isEmpty)
+        #expect(try router.plans("汇臻路", "沈杜公路").confidence == .exact)
+    }
+
+    @Test func reverseProfilesPreserveEveryConnection() throws {
+        var options = TravelPreferences()
+        options.includeAirport = true
+        options.includeMaglev = true
+        for day in [DayType.weekday, .extendedWeekday, .extendedWeekend, .weekend] {
+            let router = try testRouter(day, options: options)
+            let g = router.graph
+            var checked = 0
+            #if DEBUG
+            let roots = try ["上海财经大学", "江苏路", "龙阳路"].map { try g.id($0) }
+            #else
+            let roots = g.stations.indices
+            #endif
+            for destination in roots {
+                let profile = router.profile(root: destination, time: 100800, reverse: true, lastTrain: true)
+                for node in profile.nodes {
+                    let leg = node.ride
+                    let p = g.patterns[leg.pattern]
+                    let last = p.calls[leg.start].last!
+                    let safe = leg.boarding.platform
+                    let evidence: Bool
+                    switch leg.boarding {
+                    case .anchored(let time): evidence = time == last
+                    case .window(_, let limit):
+                        evidence = limit < last && safe >= (router.windowStarts[p.id][leg.start] ?? Int.max)
+                            && limit-safe == router.intervals[p.line].upper(at: limit, extended: p.kind == .extended)
+                    case .forecast: evidence = false
+                    }
+                    let required: Int
+                    if node.parent >= 0 {
+                        let next = profile.nodes[node.parent]
+                        let foot = router.transfer(from: leg.to, to: next.ride.from, arriving: p.axis,
+                                                   departing: g.patterns[next.ride.pattern].axis, lastTrain: true)!
+                        required = next.time - foot.seconds
+                    } else { required = 100800 }
+                    guard evidence, leg.end <= p.finalIndex(boardingAt: leg.start), leg.duration > 0,
+                          safe + (leg.boarding.gap ?? 0) + leg.duration == leg.arrival, leg.arrival <= required,
+                          node.endpoint + router.entrance(leg.from) + g.stops[leg.from].gate == node.time else {
+                        Issue.record("Invalid \(day) leg \(leg) toward \(g.stations[destination].name), due \(required)")
+                        return
+                    }
+                    checked += 1
+                }
+            }
+            #expect(checked > 0)
+            print("Verified \(day) \(roots.count) destinations, \(checked) reverse labels")
+        }
+    }
+
     @Test func allStationsReachableInService() throws {
         var options = TravelPreferences()
         options.includeAirport = true

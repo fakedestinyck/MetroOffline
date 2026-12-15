@@ -86,6 +86,26 @@ import Testing
         #expect(restored == profile)
     }
 
+    @Test func signedDelivery() async throws {
+        let tmp = try TestDirectory()
+        let release = ProcessInfo.processInfo.environment["METRO_RELEASE_DIRECTORY"].map { URL(filePath: $0) }
+        let folder = release ?? resources
+        let header = try Data(contentsOf: folder.appending(path: "manifest.json"))
+        let manifest = try JSONDecoder().decode(Manifest.self, from: header)
+        let active: ActivePack
+        if release != nil {
+            let file = folder.appending(path: manifest.cityID + ".metro")
+            let archive = try Data(contentsOf: file)
+            #expect(archive.starts(with: header))
+            active = try await tmp.manager.install(file: file)
+        } else {
+            active = try await tmp.manager.load(city: manifest.cityID)
+        }
+        #expect(active.graph.version == manifest.version)
+        #expect(active.graph.cityID == manifest.cityID)
+        #expect(try Data(contentsOf: active.file) == Data(contentsOf: folder.appending(path: "city_" + manifest.cityID + ".sqlite")))
+    }
+
     @Test func rejectTampering() async throws {
         let tmp = try TestDirectory()
         let current = try await tmp.manager.load(city: "cn-shanghai")

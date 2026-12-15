@@ -3,6 +3,20 @@ import Testing
 import MetroMapUI
 
 struct FoldTests {
+    @Test(arguments: FoldPostureContext.Posture.allCases)
+    func injection(_ posture: FoldPostureContext.Posture) {
+        let size = CGSize(width: 820, height: 640)
+        let context = FoldPostureContext(simulating: posture, in: size)
+        let gap = context.exclusion
+        #expect(context.posture == posture)
+        #expect(context.bounds.size == size)
+        switch posture {
+        case .compact, .expanded: #expect(gap.isNull)
+        case .book: #expect(gap.width == 28 && gap.height == 640)
+        case .tabletop: #expect(gap.height == 28 && gap.width == 820)
+        }
+    }
+
     @Test func outerAndInner() {
         let phone = FoldPostureContext(size: CGSize(width: 356, height: 743))
         #expect(phone.posture == .compact)

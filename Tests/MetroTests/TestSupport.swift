@@ -8,7 +8,8 @@ import Testing
 
 let project = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 let resources = project.appending(path: "App/Resources")
-let shanghaiFile = resources.appending(path: "city_cn-shanghai.sqlite")
+let shanghaiFile = ProcessInfo.processInfo.environment["METRO_CANDIDATE"].map { URL(filePath: $0) }
+    ?? resources.appending(path: "city_cn-shanghai.sqlite")
 let shanghai = Result { try CityStore.load(shanghaiFile, checkIntegrity: true) }
 
 extension TransitGraphSnapshot {

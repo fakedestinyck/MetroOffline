@@ -105,6 +105,11 @@ public struct Journey: Sendable {
     public var walk: Int { changes.reduce(entranceWalk) { $0 + $1.walk } }
     public var transferCount: Int { changes.count }
 
+    public func outsideApproach(_ graph: TransitGraphSnapshot) -> Transfer? {
+        guard let entrance = rides.first?.from else { return nil }
+        return graph.incoming[entrance].lazy.map { graph.transfers[$0] }.first { $0.kind == .outOfStation }
+    }
+
     public func lineCodes(_ graph: TransitGraphSnapshot) -> [String] {
         rides.map { graph.lines[graph.stops[$0.from].line].code }
     }

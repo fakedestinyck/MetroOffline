@@ -20,6 +20,7 @@ public struct MapContent: Sendable {
     var pins: [Pin] = []
     var traces: [Trace] = []
     var outside: Set<Int> = []
+    var outsideLines: [Int: Int] = [:]
     var highlight: Set<Int> = []
     var stops: Set<Int> = []
     public private(set) var focus: [Int] = []
@@ -81,13 +82,16 @@ public struct MapContent: Sendable {
             Pin(id: origin.id, title: origin.name, subtitle: "\(ServiceDay.clock(selected.entry)) \(boarding)", style: .endpoint),
             Pin(id: end.id, title: end.name, subtitle: "\(ServiceDay.clock(selected.arrival)) 抵达", style: .endpoint)
         ]
-        if map.outside[origin.id] != nil { content.outside.insert(origin.id) }
+        if let other = selected.outsideApproach(g) {
+            content.outside.insert(origin.id)
+            content.outsideLines[origin.id] = g.stops[other.from].line
+        }
         for (index, change) in selected.changes.enumerated() {
             let node = g.stops[selected.rides[index+1].from]
             let label = change.transfer?.kind == .outOfStation ? "出站" : "换"
-            let minutes = (change.walk+59)/60
             content.pins.append(Pin(id: node.station, title: g.stations[node.station].name,
-                                    subtitle: "\(label)\(g.lines[node.line].name) · \(minutes)分", style: .change))
+                                    subtitle: "\(label)\(g.lines[node.line].name) · \(ServiceDay.duration(change.walk))",
+                                    style: .change))
         }
         for ride in selected.rides {
             let p = g.patterns[ride.pattern]
@@ -103,6 +107,7 @@ public struct MapContent: Sendable {
         }
         if let alternative, alternative.entry > selected.entry, let leg = alternative.rides.dropLast().first {
             let id = g.stops[leg.to].station
+            content.focus.append(id)
             content.pins.append(Pin(id: id, title: g.stations[id].name + "（备选）",
                                     subtitle: "可晚出发 \((alternative.entry-selected.entry)/60)分", style: .muted))
         }
@@ -124,6 +129,13 @@ public struct MapContent: Sendable {
                                     subtitle: "\(ServiceDay.clock(plan.outbound.entry)) 出发", style: .change))
             content.pins.append(Pin(id: home.id, title: "\(letter) 住家 · \(home.name)",
                                     subtitle: "返程约 \((plan.returnDuration+59)/60)分", style: .muted))
+        }
+        for trip in [item.a.outbound, item.b.outbound] {
+            for (ride, next) in zip(trip.rides, trip.rides.dropFirst()) {
+                let id = g.stops[ride.to].station
+                content.pins.append(Pin(id: id, title: g.stations[id].name,
+                                        subtitle: "换" + g.lines[g.stops[next.from].line].name, style: .muted))
+            }
         }
         if let next {
             content.pins.append(Pin(id: next.id, title: g.stations[next.id].name, subtitle: "备选", style: .muted))

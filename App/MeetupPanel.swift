@@ -234,11 +234,13 @@ private struct CandidateStrip: View {
 
     var body: some View {
         let count: CGFloat = type.isAccessibilitySize ? 1 : width >= 504 && type <= .large ? 3 : 2
-        let card = max(min(165, width), (width-8*(count-1))/count)
+        let card = max(min(155, width), (width-8*(count-1))/count)
+        let ranked = Array(model.meetings.enumerated())
+        let ordered = ranked.filter { $0.offset == model.meetingIndex } + ranked.filter { $0.offset != model.meetingIndex }
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 8) {
-                    ForEach(Array(model.meetings.enumerated()), id: \.element.id) { rank, item in
+                    ForEach(ordered, id: \.element.id) { rank, item in
                         Button {
                             model.meetingIndex = rank
                             model.camera = MapCamera()
@@ -280,7 +282,8 @@ private struct Candidate: View {
                 Spacer(minLength: 0)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 3) { ForEach(lines) { LineBadge($0) } }.fixedSize()
-                    Text(lines.map(\.code).joined(separator: "/") + "号线").font(.meta)
+                    HStack(spacing: 3) { ForEach(lines) { LineBadge($0, compact: true) } }.fixedSize()
+                    Text(lines.map(\.name).joined(separator: "/")).font(.meta)
                 }
             }
             .frame(minHeight: 20)

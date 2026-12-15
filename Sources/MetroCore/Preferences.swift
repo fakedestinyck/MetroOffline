@@ -22,6 +22,10 @@ public struct TravelPreferences: Codable, Equatable, Sendable {
 
     public init() {}
 
+    public func walkTime(_ transfer: Transfer) -> Int {
+        personalWalks[transfer.key] ?? pace.adjusted(transfer.walk)
+    }
+
     public func permits(_ mode: LineMode) -> Bool {
         switch mode {
         case .metro: true

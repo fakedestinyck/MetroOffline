@@ -1,0 +1,238 @@
+MetroOffline  /  2026-12-15  /  Asia/Shanghai
+仅选取本地命令输出中的检查结果、性能、几何与测试行。省略构建命令和设备标识。
+
+### Toolchain
+Xcode 27.2
+Build version 27B52
+iOS Simulator SDK 27.2
+Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)
+Target: arm64-apple-macosx27.3.0
+Python 3.12.13
+actionlint 1.7.12
+installed by downloading from release page
+built with go1.26.1 compiler for darwin/arm64
+
+### Release simulator archive / fresh install
+x86_64 arm64
+.audit/dispatch/MetroOffline.app: valid on disk
+.audit/dispatch/MetroOffline.app: satisfies its Designated Requirement
+org.metrooffline.MetroOffline
+1.0
+No errors detected in compressed data of dist/MetroOffline-Simulator.zip.
+5.1M	dist/MetroOffline-Simulator.zip
+cb84a2c8efe94f7b91854c9dd1df9cc7c3491b69a8f25f2f0a855c571ea22d7b  dist/MetroOffline-Simulator.zip
+0dacce12ac018b8f438957303a1a5c7e43c723f1676492605a94a5f49e1e9cff  Verification/Duo/release-home.png
+
+### Embedded assets (SHA-256)
+3d2514e12021cf8ecc2675306ada59178105b9563217cb325084b99965e4cd38 App/Resources/city_cn-shanghai.sqlite
+c4457c373a377728ee298e83fb69d5a5fe950c02284b0613801ffa3e51e656d9 App/Resources/trust.txt
+5d4b293051ffd08e9a574fca38cc3b25fe852e05d205e7f5ffccde7346521f59 App/Resources/manifest.json
+
+### Clean builds
+iPhone Duo Simulator Debug
+** CLEAN SUCCEEDED **
+** BUILD SUCCEEDED **
+warning: Metadata extraction skipped, no AppIntents.framework dependency found
+iPhone Duo Simulator Release
+** CLEAN SUCCEEDED **
+** BUILD SUCCEEDED **
+warning: Metadata extraction skipped, no AppIntents.framework dependency found
+generic iOS Release CODE_SIGNING_ALLOWED=NO
+** CLEAN SUCCEEDED **
+** BUILD SUCCEEDED **
+warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+### Signed snapshot · independent SQLite cross-check
+All modes topology from stop 0 (includes optional links): forward 532 reverse 532
+Min ride seconds 98 min transfer seconds 60
+Physical hub count 90
+transfer_kind {'cross_platform': 42, 'in_station': 246, 'out_of_station': 40}
+precision_source {'curated_verified': 188, 'upstream_differentiated': 128, 'upstream_uniform_default': 12}
+Service patterns {'cutoff': 2, 'express': 61, 'extension': 12, 'fixed': 1, 'limited': 4, 'loop': 2, 'regular': 46, 'short': 2}
+Night extension lines ['1', '7', '8', '9', '10', '13']
+内圈 · 宜山路 cutoff loopSpan 0 through 0 calls 27
+外圈 · 宜山路 cutoff loopSpan 0 through 0 calls 27
+内圈 loop loopSpan 26 through 1 calls 53
+外圈 loop loopSpan 26 through 1 calls 53
+first_time 532 stops
+last_time 532 stops
+Boardable calls without a published first: 110
+Boardable calls without a published last: 0
+Integrity ok foreign key violations 0
+
+### Scripts/verify_integrity.sh with dedicated iPhone
+Checked 26 app/library files and 18 tools/tests
+lines 21
+stations 418
+stops 532
+segments 1024
+directed_transfers 328
+service_patterns 130
+pattern_stops 2071
+frequencies 165
+calendar_exceptions 86
+notices 9
+Covered 532 stops with incoming/outgoing segments and first/last service, 90 hubs, 286 directed pairs
+All 20 specified badge pairs match. No embedded station literals.
+Ran 10 tests in 0.623s
+OK
+
+### SwiftPM Debug
+✔ Test run with 41 tests in 9 suites passed after 3.786 seconds.
+
+### SwiftPM Release
+Canvas 2x 离线线路图 n=40 median 1.4195 p95 2.262666 ms
+Canvas 2x 上海火车站 至 上海财经大学 n=40 median 0.375709 p95 0.547208 ms
+Canvas 2x 南京西路 双人约见 n=40 median 0.481167 p95 0.692333 ms
+Dinner max seconds 14185
+Meetup ms n=30 median 2.060666 p95 2.362333 max 2.641042
+Routing depart(at: 64800, goal: MetroRouting.RouteGoal.fastest): 150 median 0.094833 p95 0.237333 max 0.293167 ms
+Routing lastTrain: 150 median 0.142917 p95 0.367083 max 0.395333 ms
+Verified weekday 418 destinations, 651259 reverse labels
+Verified extendedWeekday 418 destinations, 645498 reverse labels
+Verified extendedWeekend 418 destinations, 586771 reverse labels
+Verified weekend 418 destinations, 577567 reverse labels
+SQLite → CSR ms, median 2.077, min 1.93175
+✔ Test run with 42 tests in 9 suites passed after 0.815 seconds.
+
+### SwiftPM Release deny network*
+Canvas 2x 离线线路图 n=40 median 1.339291 p95 1.734917 ms
+Canvas 2x 上海火车站 至 上海财经大学 n=40 median 0.329125 p95 0.428083 ms
+Canvas 2x 南京西路 双人约见 n=40 median 0.452833 p95 0.580333 ms
+Dinner max seconds 14185
+Meetup ms n=30 median 1.988583 p95 2.441666 max 2.722875
+Routing depart(at: 64800, goal: MetroRouting.RouteGoal.fastest): 150 median 0.09325 p95 0.228125 max 0.237834 ms
+Routing lastTrain: 150 median 0.14125 p95 0.354917 max 0.39075 ms
+Verified weekday 418 destinations, 651259 reverse labels
+Verified extendedWeekday 418 destinations, 645498 reverse labels
+Verified extendedWeekend 418 destinations, 586771 reverse labels
+Verified weekend 418 destinations, 577567 reverse labels
+SQLite → CSR ms, median 2.101, min 1.967667
+✔ Test run with 42 tests in 9 suites passed after 0.737 seconds.
+
+### Pipeline Python 3.12
+Ran 10 tests in 0.456s
+OK
+
+### Recollected Shanghai candidate and signed installation
+{"cityID": "cn-shanghai", "fingerprint": "e315a30f9449dc9a1aa565f338bd992454bbf864620915cd8b97ccab77fe155d", "version": 2026121502}
+SQLite SHA-256 90eca461214aeb168fb62f02bba5bf59a969a0c81088088b9ddb8bc034a15e9c 454656 bytes
+Compressed SHA-256 8e25cba8980a86cfee265b505f46cb05318f2566b2163cb71dd3ff660645cc0f 133240 bytes
+Meetup ms n=30 median 1.992 p95 2.079917 max 2.152
+Routing depart(at: 64800, goal: MetroRouting.RouteGoal.fastest): 150 median 0.09225 p95 0.220916 max 0.25 ms
+Routing lastTrain: 150 median 0.138708 p95 0.36025 max 0.380583 ms
+✔ Test run with 32 tests in 8 suites passed after 0.701 seconds.
+✔ Test signedDelivery() passed after 0.015 seconds.
+✔ Test run with 1 test in 1 suite passed after 0.015 seconds.
+
+### Duo · expanded · dark · Release
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testConfidence]' passed (24.353 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (30.508 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (25.845 seconds).
+** TEST SUCCEEDED **
+
+### Duo · expanded · light · Release
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testConfidence]' passed (23.973 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (28.727 seconds).
+** TEST SUCCEEDED **
+
+### Duo · tabletop · Debug
+Native portrait frames (0.0, 82.00000000000006, 669.0, 353.66666666666663) / (0.0, 555.6666666666666, 669.0, 395.33333333333337)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testPortraitStation]' passed (13.978 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testStation]' passed (14.289 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### Duo · book / tabletop / book · Debug
+Posture frames (0.0, -5.684341886080802e-14, 435.66666666666663, 635.0) / (0.0, 82.00000000000006, 669.0, 353.66666666666663) / (0.0, -5.684341886080802e-14, 435.66666666666663, 635.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRotateStation]' passed (29.418 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### Duo · outer / expanded / book / outer · Debug · initial low detent
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testFoldContinuity]' passed (51.308 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testOuter]' passed (22.519 seconds).
+Scroll position 398.3333435058594 → 324.3333435058594 → 324.3333435058594
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testScrollRestoration]' passed (36.188 seconds).
+Map height (mid / low / high) 245.0 / 524.0 / 77.33333333333333
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testSheetAndZoom]' passed (18.383 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### Duo · final low detent and comparison · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testOuter]' passed (21.268 seconds).
+Map height (mid / low / high) 245.0 / 532.0 / 77.33333333333333
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testSheetAndZoom]' passed (15.595 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### iPad · resize / rotate · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (42.377 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (28.677 seconds).
+iPad window (0.0, 0.0, 834.0, 1210.0) → (230.0, 190.0, 375.0, 716.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testResizeWindow]' passed (28.257 seconds).
+Posture frames (0.0, 32.0, 459.0, 1158.0) / (0.0, 32.0, 459.0, 1158.0) / (32.0, 32.0, 648.0, 782.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRotateStation]' passed (14.374 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### iPad · meetup · Release
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (36.223 seconds).
+** TEST SUCCEEDED **
+
+### iPhone · accessibility-extra-extra-extra-large · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testReadableText]' passed (78.766 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testStation]' passed (24.965 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### iPhone · accessibility-large · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testReadableText]' passed (56.100 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testStation]' passed (21.411 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### iPhone · large · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testReadableText]' passed (34.808 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+### iPhone · offline update control · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testUpdateOffline]' passed (27.112 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=True
+
+### iPhone · offline core · Debug
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testConfidence]' passed (23.157 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testHomeward]' passed (34.054 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMapStationAndLine]' passed (22.393 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testMeetup]' passed (23.817 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testNearby]' passed (9.380 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testOrdinaryRoute]' passed (27.153 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testOuter]' passed (17.849 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRailway]' passed (24.285 seconds).
+Posture frames (0.0, 62.0, 402.0, 295.6666666666667) / (0.0, 62.0, 402.0, 295.6666666666667) / (62.0, 0.0, 390.0, 382.0)
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testRotateStation]' passed (13.193 seconds).
+Map height (mid / low / high) 319.0 / 666.0 / 93.33333333333331
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testSheetAndZoom]' passed (14.679 seconds).
+Test Case '-[MetroOfflineUITests.MetroOfflineUITests testStation]' passed (13.531 seconds).
+** TEST SUCCEEDED **
+Offline audit armed=True HTTP(S) attempted=False
+
+XCUITest passes (including repeated runs on different configurations) 36
+
+### Duo · Posture · selected camera records from a single process
+2026-12-15 22:17:03.933 Df MetroOffline[35837:b7826] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-15 22:17:04.165 Df MetroOffline[35837:b7826] [MetroOffline:Posture] expanded center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-15 22:17:12.585 Df MetroOffline[35837:b7826] [MetroOffline:Posture] book center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-15 22:17:23.720 Df MetroOffline[35837:b7826] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-15 22:17:23.827 Df MetroOffline[35837:b7826] [MetroOffline:Posture] tabletop center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+2026-12-15 22:17:23.839 Df MetroOffline[35837:b7826] [MetroOffline:Posture] compact center=(0.54275, 0.251465335958945) scale=1511.5453998797352
+
+### Scripts/verify_screens.swift
+Hinge book 234 px × 2007 px, 1 colors ["F3F2EE"]
+Hinge tabletop 234 px × 2007 px, 1 colors ["F3F2EE"]
+Closed map 0 changed pixels of 842310, max channel delta 0/255
+Scrolled planner 0 changed pixels of 1259454, max channel delta 0/255
+Panel light glyph pairs 20/20, missing colors []
+Panel dark glyph pairs 20/20, missing colors []

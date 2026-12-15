@@ -31,6 +31,14 @@ public struct ServiceDay: Equatable, Sendable {
         let text = String(format: "%02d:%02d", (minutes / 60) % 24, minutes % 60)
         return nextDay && minutes >= 1440 ? "次" + text : text
     }
+
+    public static func duration(_ seconds: Int) -> String {
+        let whole = seconds/60, rest = seconds%60
+        if rest == 0 { return "\(whole)分" }
+        if rest == 30 { return "\(whole).5分" }
+        if whole == 0 { return "\(rest)秒" }
+        return "\(whole)分\(rest)秒"
+    }
 }
 
 extension TransitGraphSnapshot {

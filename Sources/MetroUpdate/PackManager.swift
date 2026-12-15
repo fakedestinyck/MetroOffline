@@ -4,6 +4,24 @@ import MetroCore
 import MetroStore
 import os
 
+#if DEBUG
+/// Enabled only by the offline acceptance runner. Record attempts, then fail before DNS.
+private final class OfflineAudit: URLProtocol {
+    static let marker = ProcessInfo.processInfo.environment["METRO_OFFLINE_AUDIT"].map {
+        URL.cachesDirectory.appending(path: "metro-offline-" + $0)
+    }
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.scheme == "http" || request.url?.scheme == "https"
+    }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        FileManager.default.createFile(atPath: Self.marker!.appendingPathExtension("attempt").path, contents: nil)
+        client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+    }
+    override func stopLoading() {}
+}
+#endif
+
 public struct ActivePack: Sendable {
     public enum Origin: Sendable { case bundled, installed, recovered }
     public let graph: TransitGraphSnapshot
@@ -20,6 +38,12 @@ public actor PackManager {
     private let log = Logger(subsystem: "MetroOffline", category: "Packages")
 
     public init(directory: URL, baseline: URL, publicKeys: String) throws {
+        #if DEBUG
+        if let marker = OfflineAudit.marker {
+            _ = URLProtocol.registerClass(OfflineAudit.self)
+            try Data().write(to: marker.appendingPathExtension("armed"))
+        }
+        #endif
         root = directory.appending(path: "Packs")
         self.baseline = baseline
         trust = try publicKeys.split(whereSeparator: \.isWhitespace).map {
@@ -127,7 +151,11 @@ public actor PackManager {
     /// Network access is restricted to the mirror explicitly configured in package settings.
     public func update(city: String, mirror: URL, version: Int) async throws -> ActivePack? {
         guard mirror.scheme == "https", mirror.host != nil else { throw UpdateError.untrustedURL }
-        let session = URLSession(configuration: .ephemeral)
+        let configuration = URLSessionConfiguration.ephemeral
+        #if DEBUG
+        if OfflineAudit.marker != nil { configuration.protocolClasses = [OfflineAudit.self] }
+        #endif
+        let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
         let (json, _) = try await session.data(from: mirror.appending(path: "manifest.json"))
         let manifest = try verified(json, city: city)

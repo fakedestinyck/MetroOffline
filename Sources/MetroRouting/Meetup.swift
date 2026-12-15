@@ -157,7 +157,7 @@ extension MetroRouter {
         if latest.rides.isEmpty { return latest.movingDeparture(to: end) }
         var best: Journey?
         for index in indices where profile.nodes[index].endpoint >= end {
-            let proof = profile.journey(index)
+            let proof = index == profile.best[latest.origin] ? latest : profile.journey(index)
             var ready = end + proof.entranceWalk
             var rides: [Ride] = []
             var changes: [Change] = []
@@ -174,9 +174,15 @@ extension MetroRouter {
                 for event in graph.occurrences[leg.from] where active[event.pattern] {
                     let p = graph.patterns[event.pattern]
                     guard p.axis == graph.patterns[leg.pattern].axis,
-                          let (time, board) = forwardBoard(p, at: event.index, ready: ready),
-                          let finish = p.calls[(event.index+1)...p.finalIndex(boardingAt: event.index)]
+                          let (time, board) = forwardBoard(p, at: event.index, ready: ready) else { continue }
+                    let finish: Int
+                    if p.id == leg.pattern {
+                        finish = leg.end
+                    } else {
+                        guard let match = p.calls[(event.index+1)...p.finalIndex(boardingAt: event.index)]
                             .firstIndex(where: { $0.stop == leg.to }) else { continue }
+                        finish = match
+                    }
                     let candidate = forwardRide(p, i: event.index, j: finish, departure: time, board: board)
                     if candidate.arrival < (selected?.arrival ?? Int.max) { selected = candidate }
                 }

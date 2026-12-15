@@ -162,11 +162,14 @@ public struct MapLayout: Sendable {
             top = min(top, p.y)
             bottom = max(bottom, p.y)
         }
-        let width = max(90, size.width - min(144, size.width * 0.38))
-        let height = max(70, size.height - min(190, size.height * 0.46))
+        let width = max(70, size.width - min(116, size.width * 0.26))
+        let height = max(45, size.height - min(154, size.height * 0.46))
         let scale = min(width/max(0.038, right-left), height/max(0.035, bottom-top))
         let magnification = ids.count == 1 ? 4900 : min(9000, max(240, scale))
-        return MapCamera(center: CGPoint(x: (left+right)/2, y: (top+bottom)/2 - 12/magnification),
+        // Leave space for the 36 pt control rail and the station ring in narrow split views.
+        let rightInset = (size.width - (right-left)*magnification)/2
+        let shift = size.height >= 206 && ids.count > 1 ? max(0, min(16, 57-rightInset)) : 0
+        return MapCamera(center: CGPoint(x: (left+right)/2 + shift/magnification, y: (top+bottom)/2 - 12/magnification),
                          scale: magnification)
     }
 }

@@ -12,7 +12,7 @@ struct SettingsPanel: View {
         @Bindable var m = model
         let graph = model.graph
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("运营日历").font(.station)
                     Spacer()
@@ -52,7 +52,7 @@ struct SettingsPanel: View {
                 Rule()
                 savedPlace(.home, key: model.profile.home, icon: "house")
             }.surface()
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("\(graph.name)离线包").font(.station)
                     Spacer()
@@ -76,6 +76,11 @@ struct SettingsPanel: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .keyboardType(.URL).submitLabel(.done)
                     .frame(minHeight: 36).accessibilityIdentifier("mirrorURL")
+                if model.updating { ProgressView("正在校验版本") }
+                else if !model.updateStatus.isEmpty {
+                    Text(model.updateStatus).font(.caption).foregroundStyle(Color.subInk)
+                        .accessibilityIdentifier("updateStatus")
+                }
                 Rule()
                 Toggle("启动时自动检查更新", isOn: $m.automatic)
                     .disabled(model.mirror.isEmpty && !model.automatic)
@@ -88,16 +93,13 @@ struct SettingsPanel: View {
                             .foregroundStyle(model.mirror.isEmpty ? Color.faint : .action)
                     }
                     .disabled(model.mirror.isEmpty)
+                    .accessibilityIdentifier("checkUpdate")
                     Spacer()
                     Button { importing = true } label: {
                         Label("本地导入", systemImage: "square.and.arrow.down")
                             .foregroundStyle(Color.action)
                     }.accessibilityIdentifier("importPack")
                 }.padding(.vertical, 5)
-                if model.updating { ProgressView("正在校验版本") }
-                else if !model.updateStatus.isEmpty {
-                    Text(model.updateStatus).font(.caption).foregroundStyle(Color.subInk)
-                }
             }
             .disabled(model.updating)
             .surface()

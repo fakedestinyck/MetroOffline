@@ -67,6 +67,7 @@ struct Rule: View {
 }
 
 struct SymbolButton: View {
+    @Environment(\.dynamicTypeSize) private var type
     let symbol, title: String
     let action: () -> Void
 
@@ -77,8 +78,11 @@ struct SymbolButton: View {
     }
 
     var body: some View {
+        let target: CGFloat = type.isAccessibilitySize ? 44 : 36
         Button(action: action) {
-            Image(systemName: symbol).font(.subheadline.weight(.semibold)).frame(minWidth: 36, minHeight: 36)
+            Image(systemName: symbol).font(.subheadline.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(minWidth: target, minHeight: target)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(title)
@@ -87,16 +91,16 @@ struct SymbolButton: View {
 
 struct LineBadge: View {
     let line: Line
-    var suffix: String
+    let title: String
     @ScaledMetric(relativeTo: .caption2) private var height: CGFloat = 20
 
-    init(_ line: Line, _ suffix: String = "") {
+    init(_ line: Line, _ suffix: String = "", compact: Bool = false) {
         self.line = line
-        self.suffix = suffix
+        title = compact && line.name.hasSuffix("号线") ? line.code : line.name + suffix
     }
 
     var body: some View {
-        Text(line.name + suffix).font(.caption2.bold())
+        Text(title).font(.caption2.bold())
             .fixedSize()
             .foregroundStyle(Color(metroHex: line.foreground))
             .padding(.horizontal, 7).frame(minHeight: height)
@@ -141,10 +145,12 @@ struct Tag: View {
 
 struct Evidence: View {
     let trip: Journey
+    var concise = false
     var body: some View {
         switch trip.confidence {
         case .exact: Tag(.exact, "精确时刻")
-        case .conservativeBound: Tag(.bound, "保守推算 · ≤\(span(trip.maximumGap!))间隔")
+        case .conservativeBound:
+            Tag(.bound, "保守推算 · ≤\(span(trip.maximumGap!))" + (concise ? "" : "间隔"))
         case .insufficientData: Tag(.insufficient, "数据不足 · 无法确认")
         case nil: Text("预计用时").foregroundStyle(Color.subInk).font(.meta)
         }
@@ -214,13 +220,7 @@ extension MetroSession {
 
 func clock(_ seconds: Int) -> String { ServiceDay.clock(seconds) }
 
-func span(_ seconds: Int) -> String {
-    let whole = seconds/60, rest = seconds%60
-    if rest == 0 { return "\(whole)分" }
-    if rest == 30 { return "\(whole).5分" }
-    if whole == 0 { return "\(rest)秒" }
-    return "\(whole)分\(rest)秒"
-}
+func span(_ seconds: Int) -> String { ServiceDay.duration(seconds) }
 
 func minutes(_ seconds: Int) -> String { "\((seconds+59)/60)分" }
 
@@ -240,6 +240,7 @@ struct ServiceTimeField: View {
             } label: {
                 Text(String(clock(seconds).dropLast(3))).padding(.leading, 4).frame(minHeight: 34)
             }
+            .accessibilityIdentifier("hour." + label)
             Text(":")
             Menu {
                 ForEach(0..<60) { minute in
@@ -248,6 +249,7 @@ struct ServiceTimeField: View {
             } label: {
                 Text(String(clock(seconds).suffix(2))).padding(.trailing, 4).frame(minHeight: 34)
             }
+            .accessibilityIdentifier("minute." + label)
         }
         .font(.subheadline.bold()).foregroundStyle(Color.action).fixedSize()
     }

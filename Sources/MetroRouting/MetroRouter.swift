@@ -20,7 +20,8 @@ struct Headways: Sendable {
 
     func typical(at time: Int, extended: Bool) -> Int {
         let rows = extended ? late : ordinary
-        return rows.first(where: { $0.start <= time && time < $0.end })?.typical ?? 0
+        for row in rows where row.start <= time && time < row.end { return row.typical }
+        return 0
     }
 
     /// The bound must cover the whole closed interval, even if it touches two windows.
@@ -28,7 +29,11 @@ struct Headways: Sendable {
         let rows = extended ? late : ordinary
         var bound = 0
         var cursor = limit
-        for row in rows.reversed() where row.start <= cursor {
+        var i = rows.count
+        while i > 0 {
+            i -= 1
+            let row = rows[i]
+            if row.start > cursor { continue }
             guard row.end >= cursor, let gap = row.maximum else { return nil }
             bound = max(bound, gap)
             if limit - bound >= row.start { return bound }
@@ -104,7 +109,7 @@ public struct MetroRouter: Sendable {
                         let uniform = edge.source == .upstreamUniformDefault && personal == nil
                         let b = slot(next, outgoing)
                         let path = Footpath(source: a, target: b, edge: edge.id,
-                                            walk: personal ?? preferences.pace.adjusted(edge.walk),
+                                            walk: preferences.walkTime(edge),
                                             uncertainty: uniform ? (local.count >= 3 ? 120 : 60) : 0,
                                             security: edge.security, gate: outside ? graph.stops[next].gate : 0,
                                             margin: preferences.margin, personalized: personal != nil)

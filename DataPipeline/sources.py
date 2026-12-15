@@ -94,10 +94,18 @@ def intervals(content):
     return intervals, extras
 
 
-def geometry(locations, features):
+def geometry(locations, features, times):
     layout = collections.defaultdict(list)
     for p in locations["levels"][0]["locations"]:
         layout[p["title"].strip()].append([float(p["x"]), float(p["y"])])
+    if features is None:
+        # Never carry coordinates across a station opening, closure, rename or recoding.
+        prior = read_snapshot()
+        def stops(rows):
+            return {(row[0], row[1], row[2]) for row in rows}
+        require(stops(prior["times"]) == stops(times), "new station inventory needs fresh OSM data")
+        print("Overpass unavailable. Retaining reviewed WGS-84 coordinates from", prior["osm_date"], flush=True)
+        return dict(layout), prior["coords"], prior["osm_date"]
     coords = collections.defaultdict(list)
     for f in features["elements"]:
         tags = f["tags"]
@@ -107,7 +115,7 @@ def geometry(locations, features):
         point = f.get("center", f)
         coords[name].append([f["type"] + "/" + str(f["id"]), point["lon"], point["lat"],
                              tags.get("network"), tags.get("station"), tags.get("name:en")])
-    return dict(layout), dict(coords)
+    return dict(layout), dict(coords), features["osm3s"]["timestamp_osm_base"]
 
 
 def clean_time(r):
@@ -200,6 +208,23 @@ def announcements(fetch):
     return entries
 
 
+def osm_stations(fetch):
+    query = urllib.parse.urlencode({
+        "data": '[out:json][timeout:45];nwr["railway"="station"](30.6,120.90,31.65,122);out center;'
+    })
+    for host in ["overpass-api.de", "overpass.private.coffee"]:
+        try:
+            key = "osmfull" if host == "overpass-api.de" else "osmfull-alt"
+            result = fetch.json(key, f"https://{host}/api/interpreter?{query}")
+        except (subprocess.CalledProcessError, json.JSONDecodeError) as error:
+            print(f"{host}: {error}", flush=True)
+            continue
+        if result.get("elements") and "remark" not in result:
+            print(f"OSM {host}: {len(result['elements'])} station features", flush=True)
+            return result
+    return None
+
+
 def collect(fetch):
     topology = {}
     for layer in ["stations", "stops", "patterns", "lines", "segments", "transfers", "timetables"]:
@@ -208,16 +233,15 @@ def collect(fetch):
         topology[layer] = data["records"]
     times, discrepancies = timetables(fetch)
     intervals_by_line, fixed = intervals(fetch.get("official.html", BASE + "/hcskb/index.htm"))
-    features = fetch.json("osmfull", "https://overpass-api.de/api/interpreter?" +
-                          urllib.parse.urlencode({"data": '[out:json][timeout:45];nwr["railway"="station"](30.6,120.90,31.65,122);out center;'}))
-    layout, coords = geometry(fetch.json("positions", METROMAP), features)
+    features = osm_stations(fetch)
+    layout, coords, osm_date = geometry(fetch.json("positions", METROMAP), features, times)
     airport = html.fromstring(fetch.get("magairport", "https://www.shairport.com/cxf/index.html").decode("utf-8"))
     require({"06:45-21:40", "07:02-21:42"}.issubset(set(re.findall(r"\d\d:\d\d-\d\d:\d\d", airport.text_content()))),
             "maglev first/last changed")
     maglev = fetch.get("cf.png", BASE + "/skin/timetable/cf-flt.png")
     data = dict(openmetro=topology, times=times, discrepancies=discrepancies,
                 intervals=intervals_by_line, fixed=fixed, layout=layout, coords=coords,
-                osm_date=features["osm3s"]["timestamp_osm_base"],
+                osm_date=osm_date,
                 notices=announcements(fetch), maglev_chart_sha256=hashlib.sha256(maglev).hexdigest(),
                 seconds=running_times(fetch, topology))
     return data

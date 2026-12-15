@@ -72,6 +72,7 @@ struct MeetupTimeline: View {
 
     @ScaledMetric(relativeTo: .caption2) private var labelWidth: CGFloat = 55
     @ScaledMetric(relativeTo: .caption2) private var lane: CGFloat = 31
+    @ScaledMetric(relativeTo: .caption2) private var smallType: CGFloat = 10
 
     private func chart(width: CGFloat) -> some View {
         let scale = TimeAxis(item: item, width: width-labelWidth)
@@ -93,9 +94,14 @@ struct MeetupTimeline: View {
                     .accessibilityHidden(true)
             }
             HStack(spacing: 4) {
-                Text("赴约实线 · 右端为末班返程")
+                Text("实线赴约 · 虚线返程")
                 Spacer()
-                Text(clock(scale.upper) + " 到家")
+                let a = item.a.homeward, b = item.b.homeward
+                if !a.rides.isEmpty || !b.rides.isEmpty {
+                    let aTime = a.rides.isEmpty ? "同站" : clock(a.arrival)
+                    let bTime = b.rides.isEmpty ? "同站" : clock(b.arrival)
+                    Text("末班到家 A \(aTime) / B \(bTime)")
+                }
             }.font(.caption2).foregroundStyle(Color.subInk)
         }.frame(width: width)
     }
@@ -112,7 +118,8 @@ struct MeetupTimeline: View {
                 RoundedRectangle(cornerRadius: 6).fill(Color.faint.opacity(0.07))
                 journey(outbound, from: outbound.entry, to: outbound.arrival, scale: scale)
                 block(outbound.arrival, item.meet, "等\(minutes(item.meet-outbound.arrival))", .caution.opacity(0.2), .caution, scale)
-                block(item.meet, item.end, "聚会 \(model.duration)分", Color.confirmed.opacity(0.13), .confirmed, scale)
+                block(item.meet, item.end, "聚会 \(model.duration)分", Color.confirmed.opacity(0.13), .confirmed, scale,
+                      expanded: "\(clock(item.meet))–\(clock(item.end)) 聚会")
                 block(item.end, item.deadline, "弹性 +\(extra)分", .faint.opacity(0.10), .subInk, scale)
                 journey(home, from: home.entry, to: home.arrival, scale: scale)
             }
@@ -126,19 +133,31 @@ struct MeetupTimeline: View {
         if let ride = trip.rides.first {
             let line = g.lines[g.stops[ride.from].line]
             let names = trip.lineCodes(g).joined(separator: "→")
-            block(from, to, names, Color(metroHex: line.background), Color(metroHex: line.foreground), scale)
+            block(from, to, names, Color(metroHex: line.background), Color(metroHex: line.foreground), scale,
+                  expanded: names + " · " + minutes(trip.duration), short: line.code)
         }
     }
 
     @ViewBuilder private func block(_ start: Int, _ end: Int, _ title: String, _ fill: Color,
-                                    _ ink: Color, _ scale: TimeAxis) -> some View {
+                                    _ ink: Color, _ scale: TimeAxis, expanded: String? = nil, short: String? = nil) -> some View {
         if end > start {
             let width = max(1, scale.x(end)-scale.x(start)-1.5)
             RoundedRectangle(cornerRadius: 5).fill(fill)
                 .frame(width: width, height: lane)
                 .overlay {
                     ViewThatFits(in: .horizontal) {
+                        if let expanded {
+                            Text(expanded).font(.meta).foregroundStyle(ink).padding(.horizontal, 4).fixedSize()
+                        }
                         Text(title).font(.meta).foregroundStyle(ink).padding(.horizontal, 3).fixedSize()
+                        if title.contains("→") {
+                            Text(title).font(.system(size: smallType, weight: .semibold))
+                                .monospacedDigit().foregroundStyle(ink).fixedSize()
+                        }
+                        if let short {
+                            Text(short).font(.system(size: smallType, weight: .bold))
+                                .monospacedDigit().foregroundStyle(ink).fixedSize()
+                        }
                         Color.clear.frame(width: 0)
                     }
                 }
@@ -153,7 +172,8 @@ private struct TimeAxis {
 
     init(item: Meeting, width: CGFloat) {
         lower = min(item.a.outbound.entry, item.b.outbound.entry)
-        upper = max(item.a.homeward.arrival, item.b.homeward.arrival, item.deadline)
+        let a = item.a.homeward, b = item.b.homeward
+        upper = max(a.rides.isEmpty ? item.deadline : a.arrival, b.rides.isEmpty ? item.deadline : b.arrival)
         self.width = width
     }
 
@@ -170,21 +190,33 @@ struct PersonGuide: View {
     var body: some View {
         let origin = g.stations[plan.outbound.origin].name
         let destination = g.stations[plan.homeward.destination].name
-        VStack(alignment: .leading, spacing: 7) {
-            Text("\(letter) · \(origin) → \(destination)").font(.subheadline.bold())
-            guide("赴约", plan.outbound)
-            guide("返程", plan.afterDinner)
-            Rule()
-            if !plan.homeward.rides.isEmpty {
-                Text(clock(plan.homeward.entry) + " 最晚进站").font(.caption.bold())
-                Evidence(trip: plan.homeward)
-                Button {
-                    showProof.toggle()
-                } label: {
-                    Label(showProof ? "收起末班" : "末班明细", systemImage: showProof ? "chevron.up" : "chevron.down")
-                        .font(.meta).foregroundStyle(Color.action)
+        VStack(alignment: .leading, spacing: 5) {
+            Button { showProof.toggle() } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("\(letter) · \(origin) → \(destination)").font(.footnote.bold())
+                        Spacer(minLength: 4)
+                        Image(systemName: showProof ? "chevron.up" : "chevron.down")
+                            .font(.meta).foregroundStyle(Color.action)
+                    }
+                    summary("赴约", plan.outbound)
+                    summary("返程", plan.afterDinner)
+                    if !plan.homeward.rides.isEmpty {
+                        HStack {
+                            Text(clock(plan.homeward.entry) + " 最晚进站").font(.meta)
+                            Evidence(trip: plan.homeward, concise: true)
+                        }
+                    } else { Text("住家在约见站").font(.meta).foregroundStyle(Color.confirmed) }
                 }
-                if showProof {
+                .multilineTextAlignment(.leading).contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("guide." + letter)
+            .accessibilityHint(showProof ? "收起乘车明细" : "展开乘车与末班明细")
+            if showProof {
+                Rule()
+                guide("赴约", plan.outbound)
+                guide("返程", plan.afterDinner)
+                if !plan.homeward.rides.isEmpty {
                     guide("末班", plan.homeward)
                     ForEach(plan.homeward.rides.indices, id: \.self) { i in
                         let ride = plan.homeward.rides[i]
@@ -192,8 +224,18 @@ struct PersonGuide: View {
                         Text(line.name + " " + ride.boarding.summary).font(.meta)
                     }
                 }
-            } else { Text("住家在约见站").font(.meta).foregroundStyle(Color.confirmed) }
-        }.frame(maxWidth: .infinity, alignment: .leading).surface(padding: 10, radius: 12)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).surface(padding: 8, radius: 12)
+    }
+
+    private func summary(_ label: String, _ trip: Journey) -> some View {
+        let parts = trip.rides.enumerated().map { i, ride in
+            let line = g.lines[g.stops[ride.from].line].name
+            return i == 0 ? line : g.stations[g.stops[ride.from].station].name + "换" + line
+        }
+        let path = parts.isEmpty ? "同站" : parts.joined(separator: " → ")
+        return Text("\(label)  \(path) · \(clock(trip.arrival)) 到")
+            .font(.meta).foregroundStyle(Color.subInk).fixedSize(horizontal: false, vertical: true)
     }
 
     private func guide(_ label: String, _ trip: Journey) -> some View {

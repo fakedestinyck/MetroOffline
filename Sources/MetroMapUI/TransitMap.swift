@@ -11,6 +11,8 @@ public extension Color {
 public struct TransitMap: View {
     public let layout: MapLayout
     public let content: MapContent
+    private let excluded: [CGRect]
+    private let overflow: EdgeInsets
     @Binding private var camera: MapCamera
     private let picked: (MapHit) -> Void
     @Environment(\.colorScheme) private var scheme
@@ -18,10 +20,13 @@ public struct TransitMap: View {
     @State private var start: MapCamera?
     @ScaledMetric(relativeTo: .caption) private var fontSize = 11.0
 
-    public init(layout: MapLayout, content: MapContent, camera: Binding<MapCamera>, picked: @escaping (MapHit) -> Void) {
+    public init(layout: MapLayout, content: MapContent, camera: Binding<MapCamera>,
+                excluded: [CGRect] = [], overflow: EdgeInsets = EdgeInsets(), picked: @escaping (MapHit) -> Void) {
         self.layout = layout
         self.content = content
         _camera = camera
+        self.excluded = excluded
+        self.overflow = overflow
         self.picked = picked
     }
 
@@ -29,8 +34,19 @@ public struct TransitMap: View {
         GeometryReader { geometry in
             let size = geometry.size
             let position = camera.scale == 0 ? layout.fit(content.focus, size: size) : camera
+            let extent = CGRect(x: -overflow.leading, y: -overflow.top,
+                                width: size.width+overflow.leading+overflow.trailing,
+                                height: size.height+overflow.top+overflow.bottom)
             MapSurface(layout: layout, content: content, camera: position, dark: scheme == .dark,
-                       fontSize: min(19, fontSize))
+                       fontSize: min(19, fontSize), size: size, extent: extent, excluded: excluded)
+                .frame(width: extent.width, height: extent.height)
+                .clipped()
+                .transaction { if reduced { $0.animation = nil } }
+                .id(reduced ? content.summary : "")
+                .transition(.opacity)
+                .animation(reduced ? .easeOut(duration: 0.18) : nil, value: reduced ? content.summary : "")
+                .offset(x: extent.minX, y: extent.minY)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
                 .contentShape(Rectangle())
                 .gesture(movement(position, size))
                 .simultaneousGesture(taps(position, size))
@@ -44,7 +60,6 @@ public struct TransitMap: View {
                 }
                 .accessibilityAction(named: "显示全程") { camera = MapCamera() }
         }
-        .clipped()
     }
 
     private func movement(_ position: MapCamera, _ size: CGSize) -> some Gesture {
@@ -96,6 +111,9 @@ private struct MapSurface: View, Animatable {
     nonisolated var camera: MapCamera
     let dark: Bool
     let fontSize: CGFloat
+    let size: CGSize
+    let extent: CGRect
+    let excluded: [CGRect]
 
     nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
         get { .init(camera.scale, .init(camera.center.x, camera.center.y)) }
@@ -106,9 +124,10 @@ private struct MapSurface: View, Animatable {
     }
 
     var body: some View {
-        Canvas(opaque: true) { context, size in
+        Canvas(opaque: true) { context, _ in
+            context.translateBy(x: -extent.minX, y: -extent.minY)
             let chart = Chart(layout: layout, content: content, camera: camera,
-                              dark: dark, fontSize: fontSize, size: size)
+                              dark: dark, fontSize: fontSize, size: size, bounds: extent, excluded: excluded)
             chart.draw(&context)
         }
     }
@@ -121,7 +140,8 @@ private struct Chart {
     let dark: Bool
     let fontSize: CGFloat
     let size: CGSize
-    var bounds: CGRect { CGRect(origin: .zero, size: size) }
+    let bounds: CGRect
+    let excluded: [CGRect]
     var graph: TransitGraphSnapshot { layout.graph }
     var foreground: Color { Color(metroHex: dark ? "F3F5F8" : "121417") }
     var background: Color { Color(metroHex: dark ? "0B0D11" : "F3F2EE") }
@@ -134,13 +154,13 @@ private struct Chart {
         context.fill(Path(bounds), with: .color(background))
         var grid = Path()
         let origin = camera.screen(.zero, size: size)
-        for x in stride(from: origin.x.truncatingRemainder(dividingBy: 44), to: size.width, by: 44) {
-            grid.move(to: CGPoint(x: x, y: 0))
-            grid.addLine(to: CGPoint(x: x, y: size.height))
+        for x in stride(from: origin.x.truncatingRemainder(dividingBy: 44) - 132, to: bounds.maxX, by: 44) {
+            grid.move(to: CGPoint(x: x, y: bounds.minY))
+            grid.addLine(to: CGPoint(x: x, y: bounds.maxY))
         }
-        for y in stride(from: origin.y.truncatingRemainder(dividingBy: 44), to: size.height, by: 44) {
-            grid.move(to: CGPoint(x: 0, y: y))
-            grid.addLine(to: CGPoint(x: size.width, y: y))
+        for y in stride(from: origin.y.truncatingRemainder(dividingBy: 44) - 132, to: bounds.maxY, by: 44) {
+            grid.move(to: CGPoint(x: bounds.minX, y: y))
+            grid.addLine(to: CGPoint(x: bounds.maxX, y: y))
         }
         context.stroke(grid, with: .color(foreground.opacity(0.045)), lineWidth: 0.6)
         for water in graph.waterways {
@@ -176,6 +196,7 @@ private struct Chart {
         for trace in content.traces where trace.secondary { route(trace, colors: colors, context: &context) }
         for trace in content.traces where !trace.secondary { route(trace, colors: colors, context: &context) }
         let pinned = Set(content.pins.map(\.id))
+        let cutoff = content.pins.first { $0.style == .alert }?.id
         let highlighted = content.stops.union(pinned)
         var labelIDs: [Int] = []
         for id in layout.hubOrder where clip.contains(point(id)) {
@@ -190,7 +211,9 @@ private struct Chart {
                     let radius: CGFloat = pinned.contains(id) ? 7.5 : active ? 4.1 : hub ? (camera.scale > 1600 ? 4.3 : 2.5) : 2.75
                     let disk = Path(ellipseIn: CGRect(x: p.x-radius, y: p.y-radius, width: radius*2, height: radius*2))
                     context.fill(disk, with: .color(dark ? background : .white))
-                    context.stroke(disk, with: .color(pinned.contains(id) || hub ? foreground : color),
+                    let stroke = id == cutoff ? Color(metroHex: dark ? "F97066" : "B42318") :
+                        pinned.contains(id) || hub ? foreground : color
+                    context.stroke(disk, with: .color(stroke),
                                    lineWidth: pinned.contains(id) ? 2.6 : 1.6)
                 }
             }
@@ -209,8 +232,14 @@ private struct Chart {
                            style: StrokeStyle(lineWidth: 2.3, dash: [5, 4]))
             let second = Path(ellipseIn: CGRect(x: q.x-6, y: q.y-6, width: 12, height: 12))
             context.fill(second, with: .color(background))
-            let line = graph.stops[layout.outside[id]!.from].line
+            let line = content.outsideLines[id] ?? graph.stops[layout.outside[id]!.from].line
             context.stroke(second, with: .color(colors[line]), lineWidth: 2.2)
+        }
+        let viewport = CGRect(origin: .zero, size: size)
+        if bounds != viewport {
+            var edge = Path(bounds)
+            edge.addRect(viewport)
+            context.fill(edge, with: .color(background.opacity(0.62)), style: FillStyle(eoFill: true))
         }
         labels(labelIDs, context: &context)
     }
@@ -244,29 +273,38 @@ private struct Chart {
 
 extension Chart {
     func labels(_ ids: [Int], context: inout GraphicsContext) {
-        let safe = bounds.insetBy(dx: 8, dy: 8)
-        var occupied: [CGRect] = [
-            CGRect(x: 0, y: 0, width: size.width, height: 47),
-            CGRect(x: size.width - 54, y: size.height - 145, width: 54, height: 145)
-        ]
+        let safe = CGRect(origin: .zero, size: size).insetBy(dx: 8, dy: 8)
+        var occupied = excluded.map { $0.insetBy(dx: -5, dy: -5) }
+        for station in content.outside {
+            let center = point(station)
+            occupied.append(CGRect(x: center.x-33, y: center.y-8, width: 33, height: 16))
+        }
         var labeled = Set<Int>()
         let markers = content.pins.map { pin in
             let p = point(pin.id)
             return CGRect(x: p.x-7, y: p.y-7, width: 14, height: 14)
         }
-        func place(_ p: CGPoint, width: CGFloat, height: CGFloat, gap: CGFloat) -> CGRect? {
+        let riding = content.stops.map { id in
+            let p = point(id)
+            return CGRect(x: p.x-6, y: p.y-6, width: 12, height: 12)
+        }
+        func place(_ p: CGPoint, width: CGFloat, height: CGFloat, gap: CGFloat, pin: Bool = false) -> CGRect? {
             let candidates = [
                 CGPoint(x: p.x+gap, y: p.y-height/2), CGPoint(x: p.x-gap-width, y: p.y-height/2),
                 CGPoint(x: p.x-width/2, y: p.y-gap-height), CGPoint(x: p.x-width/2, y: p.y+gap),
                 CGPoint(x: p.x+gap, y: p.y-height-gap), CGPoint(x: p.x-gap-width, y: p.y+gap),
-                CGPoint(x: p.x-gap-width, y: p.y-height-gap), CGPoint(x: p.x+gap, y: p.y+gap)
+                CGPoint(x: p.x-gap-width, y: p.y-height-gap), CGPoint(x: p.x+gap, y: p.y+gap),
+                CGPoint(x: p.x+gap, y: p.y-height/2-3), CGPoint(x: p.x-gap-width, y: p.y-height/2-3)
             ]
+            var fallback: CGRect?
             for origin in candidates {
                 let rect = CGRect(origin: origin, size: CGSize(width: width, height: height))
-                if safe.contains(rect), !occupied.contains(where: { $0.intersects(rect) }),
-                   !markers.contains(where: { $0.intersects(rect) }) { return rect }
+                guard safe.contains(rect), !occupied.contains(where: { $0.intersects(rect) }),
+                      !markers.contains(where: { $0.intersects(rect) }) else { continue }
+                if !riding.contains(where: { $0.intersects(rect) }) { return rect }
+                if pin && fallback == nil { fallback = rect }
             }
-            return nil
+            return fallback
         }
         for pin in content.pins where safe.contains(point(pin.id)) {
             if !labeled.insert(pin.id).inserted { continue }
@@ -289,17 +327,19 @@ extension Chart {
             let room = CGSize(width: max(95, min(210, size.width - 32)), height: 100)
             let titleSize = title.measure(in: room)
             let subSize = pin.subtitle.isEmpty ? .zero : detail.measure(in: room)
-            let width = max(titleSize.width, subSize.width).rounded(.up)+16
-            let height = (titleSize.height+subSize.height).rounded(.up)+11
-            guard let rect = place(point(pin.id), width: width, height: height, gap: 12) else { continue }
+            let full = place(point(pin.id), width: max(titleSize.width, subSize.width).rounded(.up)+16,
+                             height: (titleSize.height+subSize.height).rounded(.up)+11, gap: 12,
+                             pin: pin.style != .muted)
+            guard let rect = full ?? place(point(pin.id), width: titleSize.width.rounded(.up)+16,
+                                           height: titleSize.height.rounded(.up)+9, gap: 12) else { continue }
             occupied.append(rect.insetBy(dx: -4, dy: -4))
             let shape = Path(roundedRect: rect, cornerRadius: 8, style: .continuous)
             context.fill(shape, with: .color(fill))
             context.stroke(shape, with: .color(foreground.opacity(0.13)), lineWidth: 0.7)
-            context.draw(title, in: CGRect(x: rect.minX+8, y: rect.minY+5, width: width-16, height: titleSize.height+1))
-            if !pin.subtitle.isEmpty {
+            context.draw(title, in: CGRect(x: rect.minX+8, y: rect.minY+5, width: rect.width-16, height: titleSize.height+1))
+            if full != nil && !pin.subtitle.isEmpty {
                 context.draw(detail, in: CGRect(x: rect.minX+8, y: rect.minY+6+titleSize.height,
-                                               width: width-16, height: subSize.height+1))
+                                               width: rect.width-16, height: subSize.height+1))
             }
         }
         for id in ids {

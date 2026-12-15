@@ -1,0 +1,77 @@
+name: Shanghai data pack
+on:
+  schedule:
+    - cron: '17 19 * * 2,5'
+  workflow_dispatch:
+    inputs:
+      force:
+        type: boolean
+        description: Issue a new version even if the reviewed data has not changed
+        default: false
+
+concurrency:
+  group: data-cn-shanghai
+  cancel-in-progress: false
+permissions:
+  contents: write
+
+jobs:
+  verify-and-publish:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Verify the checked-in baseline
+        run: |
+          xcodebuild -version
+          python3 -m pip install -r DataPipeline/requirements.txt
+          python3 -m unittest discover -s DataPipeline/Tests -v
+          swift test -c release --no-parallel
+      - name: Collect independent sources
+        run: |
+          mkdir -p dist prior
+          python3 DataPipeline/sources.py --output dist/cn-shanghai.json.gz
+      - name: Compare against last published network
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("data-cn-shanghai-"))][0].tagName // ""')
+          args=()
+          if [[ -n "$previous" ]]; then
+            gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern network.json --dir prior
+            args+=(--previous prior/network.json)
+          fi
+          if [[ "$FORCE" == "true" ]]; then args+=(--force); fi
+          python3 DataPipeline/candidate.py --source dist/cn-shanghai.json.gz --destination dist "${args[@]}"
+      - name: Gate release on all golden tests against the new database
+        if: steps.candidate.outputs.changed == 'true'
+        run: Scripts/release_checks.sh dist
+      - name: Sign with the pinned Ed25519 key
+        if: steps.candidate.outputs.changed == 'true'
+        env:
+          METRO_SIGNING_KEY: ${{ secrets.METRO_SIGNING_KEY }}
+        run: |
+          test -n "$METRO_SIGNING_KEY"
+          DataPipeline/sign.sh dist/city_cn-shanghai.sqlite dist
+      - name: Install and verify signed candidate with the production updater
+        if: steps.candidate.outputs.changed == 'true'
+        run: METRO_RELEASE_DIRECTORY="$PWD/dist" swift test -c release --no-parallel --filter StorageTests.signedDelivery
+      - name: Publish versioned assets for the static mirror
+        if: steps.candidate.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+        run: |
+          gh release create "data-cn-shanghai-$VERSION" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --latest \
+            --title "Shanghai $VERSION" --notes "MetroOffline Shanghai · OpenMetro (MPL 2.0) · 上海申通地铁集团 · © OpenStreetMap contributors (ODbL) · RailMapGen. See DATA_AUDIT.md." \
+            dist/manifest.json dist/cn-shanghai.metro dist/network.json dist/cn-shanghai.json.gz
