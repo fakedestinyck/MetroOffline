@@ -7,11 +7,33 @@ import sqlite3
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build import BASELINE_VERSION, BUNDLE, audit_sources, build, compile_city, settings, validate
-from sources import geometry, read_snapshot
+from sources import Fetcher, geometry, read_snapshot
 from services import Service, clock, frequencies
+
+
+class FetcherTests(unittest.TestCase):
+    def test_proxy_routing(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("sources.CACHE", Path(tmp)), \
+                patch("sources.time.sleep"), patch("sources.subprocess.check_output", return_value=b"ok") as curl:
+            fetch = Fetcher(False)
+            for host, direct in [
+                ("m.shmetro.com", True), ("service.shmetro.com", True),
+                ("www.shairport.com", True), ("shairport.com", True),
+                ("notshmetro.com", False), ("shairport.com.example.org", False),
+                ("api.github.com", False), ("overpass-api.de", False),
+            ]:
+                with self.subTest(host=host):
+                    fetch.get("test", f"https://{host}/m.shmetro.com")
+                    args = curl.call_args.args[0]
+                    self.assertEqual("--noproxy" in args, direct)
+                    if direct:
+                        self.assertEqual(args[args.index("--noproxy") + 1], "*")
+                    if host == "api.github.com":
+                        self.assertIn("Accept: application/vnd.github.raw+json", args)
 
 
 class PipelineTests(unittest.TestCase):

@@ -4,6 +4,10 @@ on:
     - cron: '17 19 * * 2,5'
   workflow_dispatch:
     inputs:
+      use_bundled_snapshot:
+        type: boolean
+        description: Skip live collection and build from the bundled Shanghai snapshot
+        default: false
       force:
         type: boolean
         description: Issue a new version even if the data fingerprint has not changed
@@ -17,22 +21,27 @@ permissions:
 
 jobs:
   collect:
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-latest
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.use_bundled_snapshot))
+    runs-on: [self-hosted, linux, cn]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
+          sparse-checkout: |
+            DataPipeline
+            App/Resources
       - name: Verify timetables and automatic notice classification
         run: |
+          python3 -m venv "$HOME/.venvs/metrooffline"
+          source "$HOME/.venvs/metrooffline/bin/activate"
           python3 -m pip install -r DataPipeline/requirements.txt
           python3 -m unittest discover -s DataPipeline/Tests -v
       - name: Collect independent sources
-        run: python3 DataPipeline/sources.py --output cn-shanghai.json.gz
+        run: |
+          "$HOME/.venvs/metrooffline/bin/python3" DataPipeline/sources.py --output cn-shanghai.json.gz
       - uses: actions/upload-artifact@v7
         with:
           name: shanghai-sources
@@ -42,6 +51,10 @@ jobs:
 
   verify-and-publish:
     needs: collect
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      !cancelled() && (needs.collect.result == 'success' ||
+      (needs.collect.result == 'skipped' && github.event_name == 'workflow_dispatch' && inputs.use_bundled_snapshot))
     runs-on: xcode-27
     permissions:
       contents: write
@@ -56,13 +69,20 @@ jobs:
         with:
           python-version: '3.12'
       - uses: actions/download-artifact@v8
+        if: needs.collect.result == 'success'
         with:
           name: shanghai-sources
           path: dist
+      - name: Use bundled Shanghai snapshot
+        if: needs.collect.result == 'skipped'
+        run: |
+          mkdir -p dist
+          cp DataPipeline/Snapshots/cn-shanghai.json.gz dist/
       - name: Verify the signed baseline and offline routing
         run: |
           xcodebuild -version
           python3 -m pip install -r DataPipeline/requirements.txt
+          python3 -m unittest discover -s DataPipeline/Tests -v
           swift test -c release --no-parallel
       - name: Compare against last published network
         id: candidate

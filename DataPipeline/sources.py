@@ -19,7 +19,7 @@ CACHE = ROOT / "cache"
 SNAPSHOT = ROOT / "Snapshots/cn-shanghai.json.gz"
 BASE = "https://service.shmetro.com"
 METROMAP = "https://m.shmetro.com/interface/metromap/metromap.aspx"
-OPENMETRO = "https://raw.githubusercontent.com/Naptie/openmetro/main/data/cn-shanghai"
+OPENMETRO = "https://api.github.com/repos/Naptie/openmetro/contents/data/cn-shanghai"
 LINES = [*range(1, 19), 41, 51]
 TABLES = {**{n: n for n in range(1, 14)}, 14: 21, 15: 20, 16: 14, 17: 15, 18: 19, 41: 17, 51: 22}
 
@@ -49,9 +49,15 @@ class Fetcher:
         file = CACHE / key
         if not self.cached or not file.exists():
             time.sleep(0.22)
+            host = urllib.parse.urlsplit(url).hostname
+            options = []
+            if host in ("shmetro.com", "shairport.com") or host.endswith((".shmetro.com", ".shairport.com")):
+                options = ["--noproxy", "*"]
+            elif host == "api.github.com":
+                options = ["-H", "Accept: application/vnd.github.raw+json"]
             value = subprocess.check_output([
                 "curl", "-fsSL", "--compressed", "--retry", "2", "--max-time", "90",
-                "--connect-timeout", "12", "-A", "MetroOffline/1.0 (Shanghai offline metro map development)", url
+                "--connect-timeout", "12", "-A", "MetroOffline/1.0 (Shanghai offline metro map development)", *options, url
             ])
             file.write_bytes(value)
         return file.read_bytes()
@@ -248,7 +254,7 @@ def osm_stations(fetch):
 def collect(fetch):
     topology = {}
     for layer in ["stations", "stops", "patterns", "lines", "segments", "transfers", "timetables"]:
-        data = fetch.json(layer + ".json", f"{OPENMETRO}/{layer}.json")
+        data = fetch.json(layer + ".json", f"{OPENMETRO}/{layer}.json?ref=main")
         require(data["network_id"] == "cn-shanghai", f"wrong network in {layer}")
         topology[layer] = data["records"]
     times, discrepancies = timetables(fetch)
