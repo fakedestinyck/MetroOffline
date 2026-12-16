@@ -29,11 +29,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Verify the checked-in baseline
+      - name: Verify timetables and automatic notice classification
         run: |
-          xcodebuild -version
           python3 -m pip install -r DataPipeline/requirements.txt
           python3 -m unittest discover -s DataPipeline/Tests -v
+      - name: Verify the signed baseline and offline routing
+        run: |
+          xcodebuild -version
           swift test -c release --no-parallel
       - name: Collect independent sources
         run: |
