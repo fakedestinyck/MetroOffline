@@ -67,27 +67,30 @@ struct MeetupPanel: View {
     let dashboard: Bool
 
     var body: some View {
+        let wide = !dashboard && width >= 590 && type <= .large
         if !dashboard {
-            HStack {
-                Button { model.stack.append(.dinner) } label: {
-                    Label("聚会 \(model.duration)分 · 等待 ≤\(model.maximumWait)分", systemImage: "fork.knife")
-                        .font(.caption.bold())
-                }.accessibilityIdentifier("editDinner")
-                Spacer(minLength: 0)
-                SymbolButton("slider.horizontal.3", "出行与离线设置") { model.stack.append(.settings) }
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 10))
+            layout {
+                ModeBar()
+                HStack {
+                    Button { model.stack.append(.dinner) } label: {
+                        Label("聚会 \(model.duration)分 · 等待 ≤\(model.maximumWait)分", systemImage: "fork.knife")
+                            .font(.caption.bold())
+                    }.accessibilityIdentifier("editDinner")
+                    if wide && model.meeting != nil { allCandidates }
+                    if !wide { Spacer(minLength: 0) }
+                    SymbolButton("slider.horizontal.3", "出行与离线设置") { model.stack.append(.settings) }
+                }.fixedSize(horizontal: wide, vertical: false)
             }
             if model.meeting != nil { GoalBar() }
         }
         if let item = model.meeting {
-            HStack {
-                Text("推荐站点").font(.subheadline.bold())
-                Spacer()
-                Button { model.stack.append(.candidates) } label: {
-                    HStack(spacing: 3) {
-                        Text("全部 \(model.meetings.count) 站")
-                        Image(systemName: "chevron.right")
-                    }.font(.meta).foregroundStyle(Color.action)
-                }.accessibilityIdentifier("allCandidates")
+            if !wide {
+                HStack {
+                    Text("推荐站点").font(.subheadline.bold())
+                    Spacer()
+                    allCandidates
+                }
             }
             CandidateStrip(width: width)
             MeetupTimeline(item: item, width: width)
@@ -115,6 +118,15 @@ struct MeetupPanel: View {
             }
             DinnerEditor()
         }
+    }
+
+    private var allCandidates: some View {
+        Button { model.stack.append(.candidates) } label: {
+            HStack(spacing: 3) {
+                Text("全部 \(model.meetings.count) 站")
+                Image(systemName: "chevron.right")
+            }.font(.meta).foregroundStyle(Color.action)
+        }.accessibilityIdentifier("allCandidates")
     }
 }
 

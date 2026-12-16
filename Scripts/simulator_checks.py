@@ -15,7 +15,7 @@ parser.add_argument("device", help="UDID of a booted iOS simulator")
 parser.add_argument("output", type=Path)
 parser.add_argument("tests", nargs="*")
 parser.add_argument("--display", choices=["1", "3"])
-parser.add_argument("--pose", choices=["outer", "expanded", "book", "tabletop"])
+parser.add_argument("--pose", choices=["outer", "portrait", "expanded", "book", "tabletop"])
 parser.add_argument("--configuration", choices=["Debug", "Release"], default="Debug")
 args = parser.parse_args()
 folder = args.output
@@ -59,7 +59,7 @@ with (folder / "build.log").open("w") as log:
         log.flush()
         if "error:" in line or "Test Case '" in line or "** TEST" in line:
             print(line.strip(), flush=True)
-        pose = re.search(r"METRO_POSE (expanded|outer|tabletop|book)", line)
+        pose = re.search(r"METRO_POSE (portrait|expanded|outer|tabletop|book)", line)
         if args.pose and pose:
             display = set_pose(pose.group(1))
         shot = re.search(r"Added attachment named '([a-zA-Z0-9-]+)'", line)

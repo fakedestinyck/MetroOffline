@@ -133,6 +133,10 @@ extension Journey {
 }
 
 extension MetroRouter {
+    public func advisories(for meeting: Meeting) -> [ServiceNotice] {
+        advisories(for: [meeting.a, meeting.b].flatMap { [$0.outbound, $0.afterDinner, $0.homeward] })
+    }
+
     private func departureWindow(_ person: Participant, trip: Journey) -> ClosedRange<Int> {
         var shift = person.end - person.earliest
         for ride in trip.rides {

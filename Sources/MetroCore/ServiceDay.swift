@@ -68,16 +68,25 @@ extension TransitGraphSnapshot {
 }
 
 public struct ServiceNotice: Sendable {
-    public enum Action: String, Sendable { case skip, closed, earlyEnd = "early_end", uncertain }
+    public enum Action: String, Sendable {
+        case skip, closed, earlyEnd = "early_end", uncertain, advisory, info
+
+        public var restrictsTravel: Bool {
+            switch self {
+            case .closed, .skip, .earlyEnd, .uncertain: true
+            case .advisory, .info: false
+            }
+        }
+    }
 
     public let fromDate, toDate: String
-    public let line, start, end: Int
-    public let station: Int?
+    public let start, end: Int
+    public let line, station: Int?
     public let action: Action
-    public let summary, source: String
+    public let title, published, summary, source: String
 
-    public init(fromDate: String, toDate: String, line: Int, station: Int?, start: Int, end: Int,
-                action: Action, summary: String, source: String) {
+    public init(fromDate: String, toDate: String, line: Int?, station: Int?, start: Int, end: Int,
+                action: Action, summary: String, source: String, title: String? = nil, published: String = "") {
         self.fromDate = fromDate
         self.toDate = toDate
         self.line = line
@@ -87,5 +96,7 @@ public struct ServiceNotice: Sendable {
         self.action = action
         self.summary = summary
         self.source = source
+        self.title = title ?? summary
+        self.published = published
     }
 }

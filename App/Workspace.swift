@@ -10,6 +10,7 @@ struct Workspace: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @GestureState private var drag: CGFloat = 0
     @State private var headerHeight: CGFloat = 96
+    @State private var container = CGSize.zero
 
     private func posture(_ geometry: GeometryProxy) -> FoldPostureContext {
         #if DEBUG
@@ -18,7 +19,8 @@ struct Workspace: View {
             return FoldPostureContext(simulating: mode, in: geometry.size)
         }
         #endif
-        return FoldPostureContext(geometry)
+        let keyboard = geometry.size.width == container.width ? max(0, container.height-geometry.size.height) : 0
+        return FoldPostureContext(geometry, keyboardInset: keyboard)
     }
 
     var body: some View {
@@ -29,7 +31,7 @@ struct Workspace: View {
             let meeting = model.mode == .meetup
             let top = context.posture == .expanded && meeting && model.meeting != nil &&
                 model.page == nil && size.height > 480 && type <= .xLarge
-            let stops = [min(112, size.height*0.35), max(size.height*0.59, min(399, size.height*0.64)), size.height*0.88]
+            let stops = context.sheetStops
             let desired = model.page == nil ? stops[model.sheet] : inspectorHeight(size.height)
             let height = min(stops[2], max(stops[0], desired-drag))
             let parts = context.regions(sheet: height, meetup: meeting, header: top ? headerHeight : 0)
@@ -49,9 +51,9 @@ struct Workspace: View {
                     .frame(width: map.width, height: map.height)
                     .offset(x: map.minX, y: map.minY)
                 VStack(spacing: 0) {
-                    if compact { handle(stops) }
+                    if context.usesSheet { handle(stops) }
                     ZStack(alignment: .top) {
-                        planner(width: parts.panel.width, compact: compact, dashboard: top)
+                        planner(width: parts.panel.width, context: context, dashboard: top)
                             .opacity(model.page == nil ? 1 : 0)
                             .accessibilityHidden(model.page != nil)
                             .allowsHitTesting(model.page == nil)
@@ -91,6 +93,11 @@ struct Workspace: View {
                 }
                 #endif
             }
+        }
+        .background {
+            Color.clear
+                .onGeometryChange(for: CGSize.self, of: { $0.size }) { container = $0 }
+                .ignoresSafeArea(.keyboard)
         }
     }
 
@@ -133,14 +140,17 @@ struct Workspace: View {
             }
     }
 
-    private func planner(width: CGFloat, compact: Bool, dashboard: Bool) -> some View {
+    private func planner(width: CGFloat, context: FoldPostureContext, dashboard: Bool) -> some View {
         let gutter: CGFloat = width < 400 ? 9 : 14
+        let compact = context.posture == .compact
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                if !dashboard && (compact || model.trip == nil || model.mode == .meetup) { ModeBar() }
+                if model.mode != .meetup && (compact || model.trip == nil) { ModeBar() }
                 if let message = model.message {
                     Tag(.insufficient, message)
                 }
+                let advisories = model.advisories
+                if !advisories.isEmpty { AdvisoryBar(notices: advisories) }
                 if model.mode == .meetup {
                     MeetupPanel(width: width-2*gutter, dashboard: dashboard)
                 } else {
@@ -149,7 +159,7 @@ struct Workspace: View {
             }
             .frame(width: width-2*gutter, alignment: .leading)
             .padding(.horizontal, gutter)
-            .padding(.top, compact ? 0 : 10)
+            .padding(.top, context.usesSheet ? 0 : 10)
             .padding(.bottom, 20)
         }
         .modifier(RememberScroll(key: model.mode, endpoints: [model.origin, model.destination]))
@@ -158,7 +168,7 @@ struct Workspace: View {
 }
 
 /// A large viewport may fit the entire page. Its clamped offset must not erase the reader's position.
-private struct RememberScroll<Key: Hashable>: ViewModifier {
+struct RememberScroll<Key: Hashable>: ViewModifier {
     let key: Key
     var endpoints: [Int?] = []
     @State private var position = ScrollPosition()

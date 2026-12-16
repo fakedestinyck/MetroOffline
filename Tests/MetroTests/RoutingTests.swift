@@ -179,6 +179,56 @@ extension Journey {
             #expect(try !r.plans("学林路","华夏中路").frontier.isEmpty)
         }
     }
+
+    @Test func advisoryNeverBlocksTravel() throws {
+        let reference = try testRouter()
+        let g = reference.graph
+        let line = g.stops[try g.stop("中科路", "13")].line
+        func notice(_ action: ServiceNotice.Action, _ code: String, date: String = "20261215",
+                    end: Int = 100800) -> ServiceNotice {
+            ServiceNotice(fromDate: date, toDate: date, line: line, station: nil, start: 14400, end: end,
+                          action: action, summary: "详见附图", source: code, title: "限速运行")
+        }
+        let warning = notice(.advisory, "update")
+        let router = try testRouter(notices: [warning, warning, notice(.info, "news"),
+                                             notice(.advisory, "past", date: "20261214"),
+                                             notice(.advisory, "morning", end: 46800)])
+        for request in [RouteRequest.lastTrain, .depart(at: 64800, goal: .fastest), .arrive(by: 78000)] {
+            let normal = try reference.plans("中科路", "上海财经大学", request).all
+            let trips = try router.plans("中科路", "上海财经大学", request).all
+            #expect(!trips.isEmpty)
+            #expect(trips.map(\.rides) == normal.map(\.rides))
+            #expect(trips.map(\.entry) == normal.map(\.entry))
+            #expect(router.advisories(for: trips).map(\.source) == ["update"])
+        }
+        let unrelated = try router.plans("静安寺", "江苏路").all
+        #expect(router.advisories(for: [try #require(unrelated.first)]).isEmpty)
+        let preview = MetroRouter(graph: g, day: ServiceDay(key: "", type: .weekday, time: 0),
+                                  additionalNotices: [warning])
+        #expect(try preview.advisories(for: router.plans("中科路", "上海财经大学").all).isEmpty)
+    }
+
+    @Test func advisoriesIncludeBothPeopleAndReturnLegs() throws {
+        let normal = try testRouter()
+        let query = try dinner(normal.graph)
+        let expected = normal.meetup(query).ranked(by: .balanced)
+        let station = try normal.graph.id("昌邑路")
+        let item = try #require(expected.first { $0.station == station })
+        func notice(_ trip: Journey, _ code: String) throws -> ServiceNotice {
+            let ride = try #require(trip.rides.last)
+            return ServiceNotice(fromDate: "20261214", toDate: "20261215",
+                                 line: normal.graph.patterns[ride.pattern].line, station: nil,
+                                 start: ride.boarding.platform, end: ride.arrival, action: .advisory,
+                                 summary: "运行调整", source: code)
+        }
+        let router = try testRouter(notices: [notice(item.a.outbound, "A"), notice(item.b.afterDinner, "B"),
+                                             notice(item.a.homeward, "last")])
+        let actual = router.meetup(query).ranked(by: .balanced)
+        #expect(actual.map(\.station) == expected.map(\.station))
+        let same = try #require(actual.first { $0.station == station })
+        #expect(same.meet == item.meet && same.deadline == item.deadline)
+        #expect(router.advisories(for: same).map(\.source) == ["A", "B", "last"])
+    }
 }
 
 @Suite(.serialized) struct RoutePerformance {

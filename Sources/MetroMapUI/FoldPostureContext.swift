@@ -2,22 +2,29 @@ import SwiftUI
 
 /// Coordinates are local to the GeometryReader, after the system safe area.
 public struct FoldPostureContext: Equatable, Sendable {
-    public enum Posture: String, Sendable, CaseIterable { case compact, expanded, book, tabletop }
+    public enum Posture: String, Sendable, CaseIterable { case compact, expandedPortrait, expanded, book, tabletop }
     public let posture: Posture
     public let bounds: CGRect
     public let exclusion: CGRect
+    public var usesSheet: Bool { posture == .compact || posture == .expandedPortrait }
+
+    public var sheetStops: [CGFloat] {
+        let h = bounds.height
+        if posture == .expandedPortrait { return [h*0.17, h*0.52, h*0.84] }
+        return [min(112, h*0.35), max(h*0.59, min(399, h*0.64)), h*0.88]
+    }
 
     public init(simulating posture: Posture, in size: CGSize) {
         bounds = CGRect(origin: .zero, size: size)
         self.posture = posture
         switch posture {
-        case .compact, .expanded: exclusion = .null
+        case .compact, .expandedPortrait, .expanded: exclusion = .null
         case .book: exclusion = CGRect(x: size.width/2-14, y: 0, width: 28, height: size.height)
         case .tabletop: exclusion = CGRect(x: 0, y: size.height/2-14, width: size.width, height: 28)
         }
     }
 
-    public init(size: CGSize, division: CGRect? = nil, occlusions: [CGRect] = []) {
+    public init(size: CGSize, division: CGRect? = nil, occlusions: [CGRect] = [], keyboardInset: CGFloat = 0) {
         var safe = CGRect(origin: .zero, size: size)
         for obstruction in occlusions {
             let rect = safe.intersection(obstruction)
@@ -40,11 +47,17 @@ public struct FoldPostureContext: Equatable, Sendable {
             posture = vertical ? .book : .tabletop
         } else {
             exclusion = .null
-            posture = safe.width >= 640 || (safe.width >= 555 && safe.height < 450) ? .expanded : .compact
+            // A docked keyboard shortens the panels but does not rotate the device.
+            let height = safe.height + keyboardInset
+            if safe.width >= 640 {
+                posture = height > safe.width ? .expandedPortrait : .expanded
+            } else {
+                posture = safe.width >= 555 && height < 450 ? .expanded : .compact
+            }
         }
     }
 
-    @MainActor public init(_ geometry: GeometryProxy) {
+    @MainActor public init(_ geometry: GeometryProxy, keyboardInset: CGFloat = 0) {
         if #available(iOS 27.1, macOS 27.1, *) {
             func rect(_ region: ReservedRegion) -> CGRect {
                 let r = region.frame, m = region.margins
@@ -53,9 +66,10 @@ public struct FoldPostureContext: Equatable, Sendable {
             }
             self.init(size: geometry.size,
                       division: geometry.reservedRegions(kind: .division).first(where: \.isActive).map(rect),
-                      occlusions: geometry.reservedRegions(kind: .occlusion).filter(\.isActive).map(rect))
+                      occlusions: geometry.reservedRegions(kind: .occlusion).filter(\.isActive).map(rect),
+                      keyboardInset: keyboardInset)
         } else {
-            self.init(size: geometry.size)
+            self.init(size: geometry.size, keyboardInset: keyboardInset)
         }
     }
 
@@ -67,7 +81,7 @@ public struct FoldPostureContext: Equatable, Sendable {
         }
         var map = bounds, panel = bounds
         switch posture {
-        case .compact:
+        case .compact, .expandedPortrait:
             let height = min(bounds.height, max(0, sheet))
             map.size.height -= height
             panel.origin.y += map.height

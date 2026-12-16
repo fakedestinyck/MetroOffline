@@ -72,6 +72,6 @@ if [[ $# -gt 0 ]]; then
     python3 Scripts/simulator_checks.py "$1" "$out/core" testConfidence testHomeward testMapStationAndLine \
         testNearby testSheetAndZoom testOrdinaryRoute testStation testOuter testMeetup testRotateStation testRailway \
         testMeetupLinePicker testMeetupMapPicker testMeetupStationAssignment testNestedPickerDetails \
-        testHomeAndSettingsPickers testLineMapSelection testWeekendCrossCity
+        testHomeAndSettingsPickers testLineMapSelection testWeekendCrossCity testAdvisory testNoticeArchive
     echo "Simulator offline reports in $out"
 fi

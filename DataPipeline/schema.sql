@@ -59,9 +59,12 @@ CREATE TABLE calendar_exceptions(
 );
 CREATE TABLE notices(
     city_id TEXT NOT NULL REFERENCES metadata, from_date TEXT NOT NULL, to_date TEXT NOT NULL,
-    line INTEGER NOT NULL REFERENCES lines, station INTEGER REFERENCES stations,
+    line INTEGER REFERENCES lines, station INTEGER REFERENCES stations,
     start_time INTEGER NOT NULL, end_time INTEGER NOT NULL,
-    action TEXT NOT NULL, summary TEXT NOT NULL, source TEXT NOT NULL
+    action TEXT NOT NULL, summary TEXT NOT NULL, source TEXT NOT NULL,
+    title TEXT NOT NULL, published TEXT NOT NULL, content_sha256 TEXT NOT NULL,
+    CHECK (from_date<=to_date AND start_time<end_time),
+    CHECK (action IN ('info','advisory') OR (line IS NOT NULL AND action IN ('closed','skip','early_end')))
 );
 CREATE TABLE waterways(
     city_id TEXT NOT NULL REFERENCES metadata, path INTEGER NOT NULL, seq INTEGER NOT NULL,

@@ -1,6 +1,6 @@
 # MetroOffline 架构与数据包协议
 
-MetroOffline 在设备上回答站点、路线、末班车和双人约见查询。首次安装时，应用从资源目录读取一份签过名的上海路网。用户没有设置更新镜像时，应用可以一直使用这份路网。只有离线包管理器会向配置的 HTTPS 目录请求更新。
+MetroOffline 在设备上回答站点、路线、末班车和双人约见查询。首次安装时，应用从资源目录读取一份签过名的上海路网。上海包预填更新地址，初始关闭自动检查。打开设置和展开公告摘要均只读取本机数据。只有离线包管理器会向配置的 HTTPS 目录请求更新。
 
 这份文档从一次启动追踪到一次换包，说明哪里持有数据、哪些标识能跨版本保存，以及更新失败时还能使用哪份库。路径计算见[算法规范](ALGORITHM_SPEC.md)，数据证据见[上海数据审计](DATA_AUDIT.md)，构建、签名与轮换步骤见[维护手册](README.md#重建数据和发布)。
 
@@ -35,7 +35,11 @@ flowchart TD
     Sign -.->|内置库、静态镜像或本地归档| Update
 ```
 
-[构建管线](DataPipeline/build.py) 在开发机或 CI 上处理上游差异、人工覆写、时刻单调性、换乘完整性和全网连通性。本地和 [GitHub Actions](.github/workflows/data-pipeline.yml) 使用同一套输入和校验规则。自动发布还要让优化构建读取候选库，重跑黄金用例。未审公告、资料冲突或回归失败都会在签名前终止发布。
+[构建管线](DataPipeline/build.py) 在开发机或 CI 上处理上游差异、人工覆写、时刻单调性、换乘完整性和全网连通性。本地和 [GitHub Actions](.github/workflows/data-pipeline.yml) 使用同一套输入和校验规则。自动发布还要让优化构建读取候选库，重跑黄金用例。采集失败、关键时刻冲突、图不连通或回归失败会在签名前终止发布。新公告和正文变化会更新内容指纹，无需修改人工白名单。磁浮图像哈希变化只写警告，继续使用已核验的磁浮参数。
+
+[采集器](DataPipeline/sources.py) 读取目录和详情页，从正文中去掉导航、脚本和分享控件。[分级器](DataPipeline/notices.py) 先分析完整纯文本，再把标题、发布日期、摘要、原文地址、正文与附件链接的 SHA-256 及规范化规则放进快照。编译器按公告编号优先应用[日历覆写](DataPipeline/Overrides/cn-shanghai-calendar.json)，同一编号可保留多个日期和站线组合。该编号离开官网首页后，覆写仍有效。
+
+[CityStore](Sources/MetroStore/CityStore.swift) 兼容没有标题和发布日期的早期 v1 数据包。`MetroRouter` 只把生效中的硬规则交给路径搜索，单独保存 `advisory`。`MetroSession` 对已选路线或约见双方赴约、饭后返程、末班返程的乘车段匹配提醒，按原文 URL 去重。`AdvisoryBar` 展开本地摘要，点「官网原文」由系统浏览器打开 HTTPS 链接。`info` 只在设置中归档。
 
 ### 1.1 应用启动
 
@@ -73,7 +77,7 @@ flowchart TD
 | `pattern_stops` | `pattern`、`seq`、`stop`、`elapsed`、`first_time`、`last_time`、`can_board` | 联合主键为交路与站序。`elapsed` 是累计运行秒数。只有允许上车的位置才能作为乘车起点。 |
 | `frequencies` | `line`、`category`、`start_time`、`end_time`、`typical`、`max_gap` | 同线、同类、同起点唯一。半开时段按运营日秒表示。`typical` 用于预计等待，`max_gap` 为空表示缺少可用上界。 |
 | `calendar_exceptions` | `date`、`day`、`reason` | 指定运营日的日型覆盖星期规则，保留调整原因。 |
-| `notices` | `from_date`、`to_date`、`line`、`station`、`start_time`、`end_time`、`action`、`summary`、`source` | 运营限制的日期、时段、地点、动作及出处。站点为空时适用于相应线路。 |
+| `notices` | `from_date`、`to_date`、`line`、`station`、`start_time`、`end_time`、`action`、`title`、`published`、`summary`、`source`、`content_sha256` | 存放限制、提醒和资讯。硬规则必须关联线路。未识别线路的提醒仅进入设置，不能匹配任意行程。 |
 | `waterways` | `path`、`seq`、`x`、`y`、`width` | 按路径和点序存离线水系折线及线宽。 |
 
 ### 2.2 用户库 `user_state.sqlite`
@@ -145,7 +149,7 @@ metro-v1|cityID|version|size|packedSize|sha256|packedSHA256
 
 ### 4.2 多镜像按序回退
 
-用户在设置里按优先级每行输入一个 HTTPS 目录，按城市保存。首次安装时列表为空，自动检查默认关闭。手动和自动检查都经过 [CityLibrary.check](App/MetroOfflineApp.swift) 和 [PackManager.update](Sources/MetroUpdate/PackManager.swift)。
+用户在设置里按优先级每行输入一个 HTTPS 目录，按城市保存。仅当 `UserDefaults.object(forKey: "mirror.cn-shanghai")` 为 `nil` 时，[PackManager.mirror](Sources/MetroUpdate/PackManager.swift) 返回 `https://github.com/fakedestinyck/MetroOffline/releases/latest/download`，读取默认值不会落盘。明确保存的空字符串和自定义地址均原样保留。其他城市默认无地址，`auto.<city_id>` 未设置时为 `false`。手动和自动检查都经过 [CityLibrary.check](App/MetroOfflineApp.swift) 和 [PackManager.update](Sources/MetroUpdate/PackManager.swift)。
 
 1. 客户端去掉空白行和行首尾空白，要求每个地址有 HTTPS 协议和主机，且不带用户名、密码、查询参数或片段。配置无效时先提示修改，避免向不合规的目标发请求。相同的清单 URL 只尝试一次。
 2. 客户端按输入顺序检查目录，使用临时会话。每次请求的无数据等待超时为 8 秒，单个资源的总超时为 25 秒。重定向只允许继续使用 HTTPS。清单和归档响应都须为 HTTP 200。
@@ -200,11 +204,12 @@ Application Support/
 | 姿态 | 布局约束 |
 | --- | --- |
 | 单手紧凑屏 | 地图在上，底部面板有三档高度。拖拽使用窗口坐标，移动把手不会反过来改变手势参照点。 |
-| 未分隔的宽屏 | 左图右表，普通路线目标图宽约 55%，并为时间轴保留空间。约见图宽约 38%，条件允许时显示双人看板头部。 |
+| 展开竖屏 `expandedPortrait` | 无活动折痕，宽 ≥ 640 pt 且高大于宽。上图下表，面板低、中、高档占可用高度的 17%、52%、84%。中档默认，开启搜索或详情时按内容选择高度。常规字号下三列卡片、同刻度时间轴和并排的双人指引共用面板全宽。 |
+| 展开横屏 `expanded` | 无活动折痕，宽 ≥ 640 pt 且宽 ≥ 高，或宽 ≥ 555 pt 且高 < 450 pt。左图右表，普通路线目标图宽约 55%。约见图宽约 38%，高度和字号允许时顶部保留 `MeetupHeader`。 |
 | 书本态 | 竖向禁区左右分栏，保留真实铰链位置。 |
 | 桌面态 | 横向禁区上下分区。键盘弹起后，若下方不足 160 pt 且上方空间更大，改在上方并列显示地图与面板。键盘收起后恢复上下分区。 |
 
-没有活动分隔时按窗口可用宽高选择布局。滚动位置按规划模式或详情页保存，只在用户滚动停稳时写入。宽屏能完整显示列表时，系统短暂钳制的零偏移不会覆盖窄屏位置。主动变更起终点后回到首行。辅助字号下，紧凑屏选齐两站时打开高档面板，优先展示进站、站台和到达时刻。完整方案按需展开纵向列表，保留全部中转点。常规字号使用横向卡片。
+键盘只压缩实际可用高度。窗口背景独立测量未被键盘压缩的尺寸，避免竖屏打字时被误判为横屏。活动折痕始终优先。地图、规划列表和选站表单在同一视图树内调整位置，姿态不参与查询任务标识。相机倍率为零时适配视口，手动平移或缩放后保留显式中心和倍率。滚动位置按规划模式、搜索目标或详情页保存，只在用户滚动停稳时写入。宽屏能完整显示列表时，系统短暂钳制的零偏移不会覆盖窄屏位置。主动变更起终点后回到首行。辅助字号下，紧凑屏选齐两站时打开高档面板，优先展示进站、站台和到达时刻。完整方案按需展开纵向列表，保留全部中转点。常规字号使用横向卡片。
 
 双人时间轴的两行共享同一个从秒到像素的线性映射。返程明细分别呈现聚会结束即走的路线和最晚散场的安全路线。站点详情、个人步行校准与路线面板读取同一张有向换乘图和同一份偏好。
 
@@ -220,4 +225,4 @@ Application Support/
 
 - **姿态**　几何单元测试可传入任意矩形。Debug 中的 `METRO_TEST_POSTURE` 支持 `compact`、`expanded`、`book`、`tabletop`。原生模拟器验收由宿主机驱动铰链与旋转，单独记录。正式应用只读取系统几何，未链接宿主控制工具。
 - **断网**　只有 Debug 收到 `METRO_OFFLINE_AUDIT` 时才注册拒绝 HTTP(S) 的 `URLProtocol`。缓存中的唯一标记记录启用状态与尝试次数。手动检查两个镜像的对照组应在 DNS 前被拒绝两次，核心场景要求零次。正式构建不含拦截器。
-- **更新**　[镜像回归](Tests/MetroTests/MirrorTests.swift) 在隔离会话中驱动真实下载逻辑和签名安装器，验证顺序、去重、超时、HTTP 错误、版本、损坏、取消和回退。[存储回归](Tests/MetroTests/StorageTests.swift) 同时覆盖城市切换、篡改拒绝、反降级和损坏恢复。查看[本次验收记录](Verification/Rework/README.md)了解运行条件与边界。
+- **更新**　[镜像回归](Tests/MetroTests/MirrorTests.swift) 在隔离会话中驱动真实下载逻辑和签名安装器，验证顺序、去重、超时、HTTP 错误、版本、损坏、取消和回退。[存储回归](Tests/MetroTests/StorageTests.swift) 同时覆盖城市切换、篡改拒绝、反降级和损坏恢复。查看[本次验收记录](Verification/Unfolded/README.md)了解运行条件与边界。

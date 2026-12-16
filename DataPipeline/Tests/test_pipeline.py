@@ -1,4 +1,6 @@
+from contextlib import redirect_stdout
 import hashlib
+from io import StringIO
 import json
 from pathlib import Path
 import sqlite3
@@ -96,10 +98,19 @@ class PipelineTests(unittest.TestCase):
             validate(self.db)
 
     def test_data_conflicts(self):
-        for field, invalid in [("notices", {"new": ["线路调整", "hash"]}), ("discrepancies", ["inconsistent"]),
-                               ("maglev_chart_sha256", "changed")]:
-            with self.subTest(field=field), self.assertRaises(ValueError):
-                audit_sources({**self.source, field: invalid}, settings())
+        with self.assertRaisesRegex(ValueError, "exchange conflict"):
+            audit_sources({**self.source, "discrepancies": ["inconsistent"]}, settings())
+
+    def test_retain_verified_maglev(self):
+        self.source["maglev_chart_sha256"] = "changed"
+        with redirect_stdout(StringIO()) as log:
+            self.compile()
+        self.assertIn("Maglev chart changed", log.getvalue())
+        validate(self.db)
+        rows = self.db.execute("""SELECT ps.first_time,ps.last_time FROM pattern_stops ps
+            JOIN service_patterns p ON p.id=ps.pattern JOIN lines l ON p.line=l.id
+            WHERE l.mode='maglev' AND ps.can_board ORDER BY ps.first_time""").fetchall()
+        self.assertEqual(rows, [(clock(start), clock(end)) for _, start, end in settings()["maglev"]])
 
     def test_bad_gps(self):
         for point in self.source["coords"]["康文路"]:

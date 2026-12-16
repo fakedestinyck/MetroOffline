@@ -10,10 +10,11 @@ import statistics
 
 from pypinyin import lazy_pinyin
 
+from notices import archive
 from services import clock, frequencies, full_paths, services
-from sources import LINES, ROOT, SNAPSHOT, read_snapshot, require
+from sources import BASE, LINES, ROOT, SNAPSHOT, read_snapshot, require
 
-BASELINE_VERSION = 2026121503
+BASELINE_VERSION = 2026121601
 BUNDLE = ROOT.parent / "App/Resources"
 OVERRIDES = ROOT / "Overrides"
 
@@ -63,11 +64,9 @@ def coordinate(data, name, split, line):
 
 
 def audit_sources(data, config):
-    require(data["maglev_chart_sha256"] == config["maglev_chart_sha256"], "review new maglev chart")
+    if data["maglev_chart_sha256"] != config["maglev_chart_sha256"]:
+        print("::warning::Maglev chart changed. Retaining verified service times.", data["maglev_chart_sha256"])
     require(not data["discrepancies"], f"exchange conflict {data['discrepancies'][:3]}")
-    for code, (title, digest) in data["notices"].items():
-        require(config["reviewed_notices"].get(code) == digest,
-                f"Review announcement {code} before publication: {title}")
     actual = {(r[2], r[3]): r for r in data["times"] if not r[8]}
     disagreements = []
     for r in data["openmetro"]["timetables"]:
@@ -79,6 +78,25 @@ def audit_sources(data, config):
                 disagreements.append([key, r["first_train"][0], r["last_train"][0], official[4:6]])
     # The live operator and the corresponding exchange table take precedence over the mirror.
     return disagreements
+
+
+def notice_rows(articles, overrides, line_ids, station_ids):
+    stops = defaultdict(set)
+    for line, name in station_ids:
+        stops[line].add(name)
+    manual = defaultdict(list)
+    for begin, end, lines, station, start, finish, action, note, code in overrides:
+        for line in lines:
+            manual[code].append((begin, end, line, station, start, finish, action, note))
+    for code in sorted(articles.keys() | manual.keys()):
+        item = archive(articles[code], stops) if code in articles else {}
+        rows = manual[code] or [(*rule, "") for rule in item["rules"]]
+        for begin, end, line, station, start, finish, action, note in rows:
+            summary = item.get("summary") or note
+            yield (begin, end, line_ids[line] if line is not None else None,
+                   station_ids[line, station] if station else None, clock(start), clock(finish), action,
+                   summary, item.get("source", f"{BASE}/yygg/{code}.htm"), item.get("title", note),
+                   item.get("published", ""), item.get("sha256", ""))
 
 
 def transfer_rows(data, config, codes, stop_ids, groups):
@@ -250,10 +268,8 @@ def compile_city(db, data, version):
     rules = settings("-calendar")
     for key, (day, reason) in sorted(calendar(rules).items()):
         insert("calendar_exceptions", key, day, reason)
-    for begin, end, lines, station, start, finish, action, summary, code in rules["notices"]:
-        for line in lines:
-            insert("notices", begin, end, line_ids[line], station_ids[line, station] if station else None,
-                   clock(start), clock(finish), action, summary, f"https://service.shmetro.com/yygg/{code}.htm")
+    for row in notice_rows(data["notices"], rules["notices"], line_ids, station_ids):
+        insert("notices", *row)
     for i, (width, points) in enumerate(cfg["waterways"]):
         for j, (x, y) in enumerate(points):
             insert("waterways", i, j, x, y, width)
@@ -308,6 +324,7 @@ def build(output, data, version):
         db.commit()
         counts = validate(db)
         print(json.dumps({"version": version, **counts, "operator_overrides": conflicts,
+                          "notice_actions": dict(db.execute("SELECT action,count(*) FROM notices GROUP BY action")),
                           "travel_sources": dict(db.execute("SELECT source,count(*) FROM segments GROUP BY source"))},
                          ensure_ascii=False))
     finally:

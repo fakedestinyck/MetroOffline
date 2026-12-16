@@ -11,7 +11,7 @@ struct FoldTests {
         #expect(context.posture == posture)
         #expect(context.bounds.size == size)
         switch posture {
-        case .compact, .expanded: #expect(gap.isNull)
+        case .compact, .expandedPortrait, .expanded: #expect(gap.isNull)
         case .book: #expect(gap.width == 28 && gap.height == 640)
         case .tabletop: #expect(gap.height == 28 && gap.width == 820)
         }
@@ -34,6 +34,30 @@ struct FoldTests {
         #expect(meeting.panel.maxX == 1000)
     }
 
+    @Test func unfoldedPortrait() {
+        let context = FoldPostureContext(size: CGSize(width: 669, height: 867))
+        #expect(context.posture == .expandedPortrait)
+        #expect(context.usesSheet)
+        #expect(context.sheetStops.map { Int($0.rounded()) } == [147, 451, 728])
+        let typing = FoldPostureContext(size: CGSize(width: 669, height: 519), keyboardInset: 316)
+        #expect(typing.posture == .expandedPortrait)
+        #expect(typing.regions(sheet: 380, meetup: true).panel.maxY == 519)
+        for meeting in [false, true] {
+            let (map, panel) = context.regions(sheet: 450, meetup: meeting, header: 90)
+            #expect(map == CGRect(x: 0, y: 0, width: 669, height: 417))
+            #expect(panel == CGRect(x: 0, y: 417, width: 669, height: 450))
+        }
+    }
+
+    @Test(arguments: [(639, 900, FoldPostureContext.Posture.compact), (640, 641, .expandedPortrait),
+                      (640, 640, .expanded), (867, 669, .expanded), (555, 449, .expanded),
+                      (555, 450, .compact), (554, 449, .compact)])
+    func boundaries(width: Int, height: Int, posture: FoldPostureContext.Posture) {
+        let context = FoldPostureContext(size: CGSize(width: width, height: height))
+        #expect(context.posture == posture)
+        #expect(context.usesSheet == (posture != .expanded))
+    }
+
     @Test(arguments: [CGRect(x: 358, y: 0, width: 0, height: 820),
                       CGRect(x: 317, y: 0, width: 32, height: 820),
                       CGRect(x: 0, y: 392, width: 740, height: 1),
@@ -41,6 +65,7 @@ struct FoldTests {
     func hinge(_ band: CGRect) {
         let context = FoldPostureContext(size: CGSize(width: 740, height: 820), division: band)
         let vertical = band.height > band.width
+        #expect(!context.usesSheet)
         #expect(context.posture == (vertical ? .book : .tabletop))
         for meeting in [true, false] {
             let (map, panel) = context.regions(sheet: 400, meetup: meeting, header: 90)

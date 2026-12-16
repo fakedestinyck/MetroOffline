@@ -136,7 +136,7 @@ nonisolated struct PlanInput: Equatable, Sendable {
         chosenTime = g.serviceDay().time / 60 * 60
         let saved = try services.users.profile(for: g.cityID)
         profile = saved
-        mirror = UserDefaults.standard.string(forKey: "mirror." + g.cityID) ?? ""
+        mirror = PackManager.mirror(for: g.cityID)
         automatic = UserDefaults.standard.bool(forKey: "auto." + g.cityID)
         a.work = saved.work.flatMap { g.stationIDs[$0] }
         a.home = saved.home.flatMap { g.stationIDs[$0] }
@@ -209,6 +209,13 @@ nonisolated struct PlanInput: Equatable, Sendable {
 
     var trip: Journey? { trips.isEmpty ? nil : trips[selection] }
     var meeting: Meeting? { meetings.isEmpty ? nil : meetings[meetingIndex] }
+    var advisories: [ServiceNotice] {
+        guard let router else { return [] }
+        if mode == .meetup, let meeting { return router.advisories(for: meeting) }
+        if let trip { return router.advisories(for: [trip]) }
+        return []
+    }
+
     var comparison: Int? {
         guard trips.count > 1 else { return nil }
         if mode != .last || selection != 0 { return selection == 0 ? 1 : 0 }

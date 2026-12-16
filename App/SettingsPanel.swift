@@ -116,18 +116,8 @@ struct SettingsPanel: View {
             .surface()
             if !graph.notices.isEmpty {
                 DisclosureGroup("运营公告") {
-                    ForEach(graph.notices.indices, id: \.self) { index in
-                        let notice = graph.notices[index]
-                        VStack(alignment: .leading, spacing: 4) {
-                            Rule()
-                            HStack {
-                                LineBadge(graph.lines[notice.line])
-                                Text(notice.fromDate + "–" + notice.toDate).font(.meta)
-                            }
-                            Text(notice.summary).font(.caption).foregroundStyle(Color.subInk)
-                        }
-                    }
-                }.surface()
+                    NoticeArchive(graph: graph)
+                }.accessibilityIdentifier("notices").surface()
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("关于与数据致谢").font(.station)
@@ -157,5 +147,92 @@ struct SettingsPanel: View {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.faint)
             }.frame(minHeight: 35).contentShape(Rectangle())
         }.accessibilityIdentifier("set." + field.rawValue)
+    }
+}
+
+struct AdvisoryBar: View {
+    let notices: [ServiceNotice]
+
+    var body: some View {
+        DisclosureGroup {
+            ForEach(notices, id: \.source) { notice in
+                NoticeDetail(notice: notice, showTitle: notices.count > 1)
+            }
+        } label: {
+            Label {
+                Text(notices.count == 1 ? notices[0].title : "\(notices[0].title) 等 \(notices.count) 条运营提醒")
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+            }
+            .font(.caption.weight(.semibold)).foregroundStyle(Color.caution)
+        }
+        .tint(.caution)
+        .padding(10)
+        .background(.orange.opacity(0.13), in: .rect(cornerRadius: 10))
+        .accessibilityIdentifier("routeAdvisory")
+    }
+}
+
+private struct NoticeArchive: View {
+    let graph: TransitGraphSnapshot
+
+    var body: some View {
+        let groups = Dictionary(grouping: graph.notices, by: \.source)
+        let articles = groups.values.map { $0[0] }.sorted { ($0.published, $0.source) > ($1.published, $1.source) }
+        ForEach(articles, id: \.source) { notice in
+            Rule()
+            DisclosureGroup {
+                let records = groups[notice.source]!
+                if notice.action.restrictsTravel {
+                    ForEach(records.indices, id: \.self) { index in
+                        let rule = records[index]
+                        let station = rule.station.map { graph.stations[$0].name } ?? "全线"
+                        let end = rule.end == 100800 ? "运营结束" : clock(rule.end)
+                        HStack {
+                            LineBadge(graph.lines[rule.line!])
+                            Text("\(station) · \(rule.fromDate)–\(rule.toDate) · \(clock(rule.start))–\(end)")
+                                .font(.meta)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+                NoticeDetail(notice: notice, showTitle: false)
+            } label: {
+                Text(notice.title).font(.step).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 5)
+        }
+    }
+}
+
+private struct NoticeDetail: View {
+    let notice: ServiceNotice
+    let showTitle: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if showTitle { Text(notice.title).font(.step) }
+            if !notice.summary.isEmpty && notice.summary != notice.title {
+                Text(notice.summary).font(.caption).foregroundStyle(Color.subInk)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                if !notice.published.isEmpty {
+                    let date = notice.published
+                    Text("\(date.prefix(4))-\(date.dropFirst(4).prefix(2))-\(date.suffix(2))")
+                        .foregroundStyle(Color.subInk)
+                }
+                Spacer()
+                if let url = URL(string: notice.source), url.scheme == "https" {
+                    Link(destination: url) {
+                        Label("官网原文", systemImage: "arrow.up.right.square").foregroundStyle(Color.action)
+                    }
+                }
+            }
+            .font(.meta)
+        }
+        .padding(.vertical, 6)
     }
 }

@@ -6,7 +6,7 @@ on:
     inputs:
       force:
         type: boolean
-        description: Issue a new version even if the reviewed data has not changed
+        description: Issue a new version even if the data fingerprint has not changed
         default: false
 
 concurrency:

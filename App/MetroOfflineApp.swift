@@ -138,6 +138,12 @@ private struct WindowRoot: View {
                     .id(ObjectIdentifier(model))
                     .task(id: input) { await model.solve(input) }
                     .task(id: phase) {
+                        #if DEBUG
+                        if let instant = ProcessInfo.processInfo.environment["METRO_TEST_DATE"] {
+                            model.now = try! Date(instant, strategy: .iso8601)
+                            return
+                        }
+                        #endif
                         while phase == .active && !Task.isCancelled {
                             model.now = .now
                             let interval = 60 - Date.now.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)

@@ -34,6 +34,14 @@ public struct ActivePack: Sendable {
 
 /// One signed directory per version keeps the manifest and SQLite bytes in a single atomic swap.
 public actor PackManager {
+    public static func mirror(for city: String, defaults: UserDefaults = .standard) -> String {
+        let key = "mirror." + city
+        if city == "cn-shanghai", defaults.object(forKey: key) == nil {
+            return "https://github.com/fakedestinyck/MetroOffline/releases/latest/download"
+        }
+        return defaults.string(forKey: key) ?? ""
+    }
+
     private let root: URL
     private let baseline: URL
     private let trust: [Curve25519.Signing.PublicKey]

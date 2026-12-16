@@ -163,6 +163,7 @@ struct SearchPanel: View {
                     }
                 }
             }
+            .modifier(RememberScroll(key: field))
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("searchResults")
         }

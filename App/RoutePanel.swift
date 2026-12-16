@@ -58,7 +58,8 @@ struct RoutePanel: View {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal) {
                         HStack(alignment: .top, spacing: 8) {
-                            options(width: max(155, (width-8)/2))
+                            let columns: CGFloat = width >= 570 && type <= .large && model.trips.count >= 3 ? 3 : 2
+                            options(width: max(155, (width-8*(columns-1))/columns))
                         }
                         .scrollTargetLayout()
                     }

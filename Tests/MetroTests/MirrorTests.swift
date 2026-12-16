@@ -36,6 +36,22 @@ private final class MirrorResponses: URLProtocol {
 }
 
 @Suite(.serialized) struct MirrorTests {
+    @Test func defaultMirrorRespectsExplicitRemoval() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "mirror.cn-shanghai"
+        #expect(PackManager.mirror(for: "cn-shanghai", defaults: defaults) ==
+                "https://github.com/fakedestinyck/MetroOffline/releases/latest/download")
+        #expect(defaults.object(forKey: key) == nil)
+        #expect(!defaults.bool(forKey: "auto.cn-shanghai"))
+        #expect(PackManager.mirror(for: "test-city", defaults: defaults).isEmpty)
+        for saved in ["https://metro.invalid", ""] {
+            defaults.set(saved, forKey: key)
+            #expect(PackManager.mirror(for: "cn-shanghai", defaults: defaults) == saved)
+        }
+    }
+
     private func fetch(_ tmp: TestDirectory, from names: [String], version: Int) async throws -> ActivePack? {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MirrorResponses.self]

@@ -9,13 +9,14 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         RunLoop.current.run(until: Date.now.addingTimeInterval(7))
     }
 
-    @MainActor private func start(posture: String? = nil) {
+    @MainActor private func start(posture: String? = nil, date: String? = nil) {
         continueAfterFailure = false
         print("Host pose", pose ?? "automatic")
         if pose == nil { XCUIDevice.shared.orientation = .portrait }
         app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["METRO_TEST_POSTURE"] = posture
+        app.launchEnvironment["METRO_TEST_DATE"] = date
         app.launchEnvironment["METRO_OFFLINE_AUDIT"] = ProcessInfo.processInfo.environment["METRO_OFFLINE_AUDIT"]
         app.launch()
         XCTAssertTrue(app.buttons["origin"].waitForExistence(timeout: 10))
@@ -266,17 +267,8 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
     @MainActor func testMeetup() {
         start()
         weekday()
-        button("mode.双人约见").tap()
-        choose("field.A 工位", "zkl", "zhongke-road")
-        choose("field.A 住家", "shcjdx", "shanghai-university-of-finance-and-economics")
-        choose("field.B 工位", "jas", "jing-an-temple")
-        choose("field.B 住家", "jsl", "jiangsu-road")
-        XCTAssertTrue(button("meet.cn-shanghai-west-nanjing-road").isSelected)
-        if app.buttons["participant.A"].exists {
-            let a = button("participant.A").label, b = button("participant.B").label
-            XCTAssertTrue(a.contains("中科路") && a.contains("上海财经大学"))
-            XCTAssertTrue(b.contains("静安寺") && b.contains("江苏路"))
-        }
+        planDinner()
+        if app.buttons["participant.A"].exists { checkParticipants() }
         capture("03-balanced")
         button("allCandidates").tap()
         let filter = app.textFields["filterCandidates"]
@@ -289,6 +281,25 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         option.tap()
         XCTAssertTrue(button("meet.cn-shanghai-changyi-road").isSelected)
         capture("03-meetup")
+        if pose == "portrait" {
+            let panel = app.scrollViews["planner"]
+            let map = app.otherElements["transitMap"]
+            XCTAssertGreaterThan(map.frame.width, 640)
+            XCTAssertTrue(app.otherElements["sheetGrip"].exists)
+            XCTAssertLessThanOrEqual(button("goal.最少换乘").frame.maxX, app.scrollViews["goals"].frame.maxX)
+            XCTAssertEqual(button("guide.A").frame.minY, button("guide.B").frame.minY, accuracy: 1)
+            turn("expanded")
+            checkParticipants()
+            XCTAssertLessThanOrEqual(map.frame.maxX, panel.frame.minX)
+            XCTAssertTrue(button("meet.cn-shanghai-changyi-road").isSelected)
+            capture("meetup-landscape")
+            turn("portrait")
+            XCTAssertTrue(button("meet.cn-shanghai-changyi-road").isSelected)
+            app.otherElements["sheetGrip"].swipeUp(velocity: .fast)
+            XCTAssertTrue(button("guide.A").wait(for: \.isHittable, toEqual: true, timeout: 4))
+            XCTAssertTrue(button("guide.B").isHittable)
+            capture("meetup-guides")
+        }
         if app.buttons["participant.A"].exists {
             XCTAssertTrue(button("guide.A").label.contains("18号线"))
             XCTAssertTrue(button("guide.B").label.contains("陆家嘴"))
@@ -301,6 +312,67 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         XCTAssertTrue(button("goal.双方最公平").isSelected)
         XCTAssertTrue(button("meet.cn-shanghai-west-nanjing-road").isSelected)
     }
+
+    @MainActor private func checkParticipants() {
+        let a = button("participant.A").label, b = button("participant.B").label
+        XCTAssertTrue(a.contains("中科路") && a.contains("上海财经大学"))
+        XCTAssertTrue(b.contains("静安寺") && b.contains("江苏路"))
+    }
+
+    @MainActor private func planDinner() {
+        button("mode.双人约见").tap()
+        choose("field.A 工位", "zkl", "zhongke-road")
+        choose("field.A 住家", "shcjdx", "shanghai-university-of-finance-and-economics")
+        choose("field.B 工位", "jas", "jing-an-temple")
+        choose("field.B 住家", "jsl", "jiangsu-road")
+        XCTAssertTrue(button("meet.cn-shanghai-west-nanjing-road").isSelected)
+    }
+
+    #if DEBUG
+    @MainActor func testAdvisory() {
+        let day = "2026-09-23T10:00:00Z"
+        start(date: day)
+        choose("origin", "zkl", "zhongke-road")
+        choose("destination", "shcjdx", "shanghai-university-of-finance-and-economics")
+        let entry = app.otherElements["entry"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        XCTAssertTrue(entry.label.contains("22:30"))
+        let bar = app.buttons["routeAdvisory"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertTrue(bar.label.contains("开延时加班车"))
+        capture("route-alert")
+        bar.tap()
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '第48届世界技能'")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.links["官网原文"].firstMatch.isHittable)
+        capture("route-alert-detail")
+        weekday()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(entry.waitForExistence(timeout: 4))
+        XCTAssertTrue(entry.label.contains("22:30"))
+        start(date: day)
+        planDinner()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        capture("meetup-alert")
+    }
+
+    @MainActor func testNoticeArchive() {
+        start()
+        button("settings").tap()
+        let panel = app.scrollViews["inspector"]
+        let archive = button("notices")
+        reveal(archive, in: panel)
+        archive.tap()
+        let fares = app.buttons.matching(NSPredicate(format: "label CONTAINS '票价机制'")).firstMatch
+        XCTAssertTrue(fares.waitForExistence(timeout: 4))
+        reveal(fares, in: panel)
+        fares.tap()
+        let source = app.links["官网原文"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 3))
+        reveal(source, in: panel)
+        capture("notices")
+    }
+    #endif
 
     @MainActor func testConfidence() {
         start()
@@ -541,9 +613,10 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         let scrolled = entry.frame.minY
         XCTAssertLessThan(scrolled, initial - 35)
         capture("scroll-start")
-        turn("expanded")
-        XCTAssertTrue(entry.label.contains("22:20"))
-        turn("outer")
+        for target in ["portrait", "expanded", "book", "tabletop", "portrait", "outer"] {
+            turn(target)
+            XCTAssertTrue(entry.label.contains("22:20"))
+        }
         capture("scroll-return")
         print("Scroll position \(initial) → \(scrolled) → \(entry.frame.minY)")
         XCTAssertEqual(entry.frame.minY, scrolled, accuracy: 2)
@@ -590,9 +663,19 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         let before = map.frame
         capture("continuity-start")
         if pose != nil {
+            turn("portrait")
+            let grip = app.otherElements["sheetGrip"]
+            XCTAssertGreaterThan(map.frame.width, before.width)
+            XCTAssertEqual(map.frame.maxY, grip.frame.minY, accuracy: 1)
+            XCTAssertEqual(map.value as? String, zoom)
+            XCTAssertTrue(app.otherElements["entry"].label.contains("21:47"))
+            XCTAssertTrue(button("route.3").isSelected)
+            capture("continuity-portrait")
             turn("expanded")
             let opened = map.frame
             XCTAssertNotEqual(opened.size, before.size)
+            XCTAssertFalse(grip.exists)
+            XCTAssertLessThanOrEqual(opened.maxX, app.scrollViews["planner"].frame.minX)
             XCTAssertEqual(map.value as? String, zoom)
             XCTAssertTrue(app.otherElements["entry"].label.contains("21:47"))
             capture("continuity-open")
@@ -601,16 +684,29 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
             XCTAssertEqual(map.value as? String, zoom)
             XCTAssertTrue(app.otherElements["entry"].label.contains("21:47"))
             capture("continuity-book")
+            turn("tabletop")
+            XCTAssertGreaterThan(app.scrollViews["planner"].frame.minY - map.frame.maxY, 27)
+            XCTAssertEqual(map.value as? String, zoom)
+            XCTAssertTrue(button("route.3").isSelected)
+            capture("continuity-tabletop")
         }
         button("destination").tap()
         let input = app.textFields["stationQuery"]
         XCTAssertTrue(input.waitForExistence(timeout: 4))
         input.tap()
         input.typeText("shang")
-        if pose != nil { turn("outer") }
+        if pose != nil {
+            for target in ["book", "expanded", "portrait", "outer"] {
+                turn(target)
+                XCTAssertEqual(input.value as? String, "shang")
+                XCTAssertEqual(map.value as? String, zoom)
+            }
+        }
         XCTAssertEqual(input.value as? String, "shang")
         capture("continuity-draft")
         button("cancelSearch").tap()
+        XCTAssertTrue(button("origin").label.contains("上海火车站"))
+        XCTAssertTrue(button("destination").label.contains("上海财经大学"))
         XCTAssertEqual(map.value as? String, zoom)
         XCTAssertTrue(app.otherElements["entry"].label.contains("21:47"))
         capture("continuity-restored")
@@ -644,7 +740,8 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         let mirror = app.descendants(matching: .any)["mirrorURL"].firstMatch
         let end = mirror.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.85))
         end.tap()
-        if let previous = mirror.value as? String, previous.contains(".invalid") {
+        if let previous = mirror.value as? String, previous.hasPrefix("https://") {
+            mirror.typeKey(.downArrow, modifierFlags: .command)
             mirror.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count))
         }
         let address = "https://metro.invalid\nhttps://backup.invalid"
@@ -667,6 +764,9 @@ nonisolated final class MetroOfflineUITests: XCTestCase {
         end.tap()
         mirror.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: address.count))
         button("finishMirrors").tap()
+        XCTAssertFalse(button("checkUpdate").isEnabled)
+        start()
+        button("settings").tap()
         XCTAssertFalse(button("checkUpdate").isEnabled)
         button("back").tap()
         railway()

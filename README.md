@@ -1,20 +1,21 @@
 # MetroOffline
 
-上海地铁离线规划工具。首次安装即含验签过的路网，打开后可以查站、看图、规划普通行程、查回家末班车，或者替两个人选约见地点。无需账号。所有行程在设备上计算。只有配置了 HTTPS 镜像并主动检查或开启自动检查，App 才会请求更新。
+上海地铁离线规划工具。首次安装即含验签过的路网，打开后可以查站、看图、规划普通行程、查回家末班车，或者替两个人选约见地点。无需账号。所有行程在设备上计算。上海包已预填 [fakedestinyck/MetroOffline](https://github.com/fakedestinyck/MetroOffline) 的 Release 地址。启动检查默认关闭，点「检查更新」即可查新。
 
-[返工验收与新截图](Verification/Rework/README.md) · [运行截图与逐图验收](Verification/README.md) · [阶段记录及真实案例](PROGRESS.md) · [数据来源和取舍](DATA_AUDIT.md) · [架构](ARCHITECTURE.md) · [算法](ALGORITHM_SPEC.md) · [已修复问题和边界](KNOWN_ISSUES.md)
+[Duo 竖屏与公告验收](Verification/Unfolded/README.md) · [选站与班距验收](Verification/Rework/README.md) · [运行截图与逐图验收](Verification/README.md) · [阶段记录及真实案例](PROGRESS.md) · [数据来源和取舍](DATA_AUDIT.md) · [架构](ARCHITECTURE.md) · [算法](ALGORITHM_SPEC.md) · [已修复问题和边界](KNOWN_ISSUES.md)
 
 ## 使用
 
 - **选站**　点开起点、终点或任一约见栏位，顶部会显示正在填写的目标。可以直接点地图、选择附近或常用站、按线路选站，也可以点输入框搜索。没有常用站时，左右滑动浏览换乘枢纽。线路列表右侧的 ⓘ 打开详情，顶部按钮仍可填回原栏位。在双人约见主界面点地图，详情会优先提供第一个空位，也可点「填入约见」任选一个栏位。
 - **查回家末班车**　点地图上的车站或搜索站名。在车站详情用房屋图标设工位、住家。回到首页点「回家末班车」。若已选起点，优先从该处出发。可以按「工作日」「周五延时」「周六延时」「节假日」预览，切回「今日」才应用当天的调休和临时公告。
 - **读懂时限**　第一列是扣除进站步行及停检缓冲后的建议进站时刻。第二列是站台候车截止。「精确时刻」有官方发车锚点。「保守推算」给出候车截止、最大发车间隔与允许的发车上界。日间加密时段若只公布平均间隔，会沿用同线同日型低谷的显式上界作为规划假设。延时段独立取值。上界不代表某班列车恰在那一分钟发车。「数据不足」会列出原因并隐藏承诺。次日 04:00 换运营日。
-- **比较路线**　外屏可拖动或轻点把手切换三档，横向滑动方案。展开后左图右表。开启辅助字号后，选齐两站会展开紧凑面板，点「比较」可逐条浏览其余方案。点换乘步骤可定位到地图，点车站可查首末班、设起终点或点某个方向的步行耗时做个人校准。普通路线支持现在、指定出发或指定到达，候车按时段估计。
+- **比较路线**　外屏与 Duo 展开竖屏均为上图下表，拖动或轻点把手可切换三档。展开竖屏默认面板占可用高度的 52%，常规字号下可同时比较三张路线卡。展开横屏左图右表，双人约见把出行条件放到顶部。半折时书本态和桌面态分别避开竖向、横向折痕。开启辅助字号后，选齐两站会展开紧凑面板，点「比较」可逐条浏览其余方案。点换乘步骤可定位到地图，点车站可查首末班、设起终点或点某个方向的步行耗时做个人校准。普通路线支持现在、指定出发或指定到达，候车按时段估计。
 - **双人约见**　填两人的工位、住家、下班窗口、可等时长和聚会时长。横向切换七种目标，点「全部」检索候选或合并近似站。两行甘特图共用时间刻度。绿色为聚会，红线是双方中更早的最晚进站限制。下方各自的「返程」是聚会结束即走的路线。点开任一成员卡，查看详细方向和留至收车前的兜底路线。
 - **查站、查线**　支持中文、英文、拼音、首字母、常用标签。点「附近车站」才请求定位，坐标在设备上与 WGS-84 库计算直线距离。不授权仍可手动搜索。地图支持捏合、双击、拖动、点线和点站。
+- **运营公告**　「今日」查询遇到相关线路的运营提醒，结果顶部会出现橙色标题。点开可看离线摘要，点「官网原文」才交给浏览器打开。普通资讯在「设置 → 运营公告」中可查。
 - **设置**　点滑杆按钮或地图离线状态。可启停出站换乘、市域机场线和磁浮线，调整步速、安全余量和更新方式。出站再进站另计安检及适用的停检余量。收藏、工位、住家及个人校准存入独立的 `user_state.sqlite`。
 
-内置上海包 `cn-shanghai`，版本 `2026121503`。包含 1–18 号线、浦江线、机场线、磁浮线，合计 21 线、418 个可选地点、532 个线路站点。机场线与磁浮默认不参与规划。发车时刻、可用班距和行车方向依据运营资料，优先于视觉稿中的示例数字。站内步行及区间时间含估算值，临时调度、排队和现场延误可能改变实际结果。
+内置上海包 `cn-shanghai`，版本 `2026121601`。包含 1–18 号线、浦江线、机场线、磁浮线，合计 21 线、418 个可选地点、532 个线路站点。机场线与磁浮默认不参与规划。发车时刻、可用班距和行车方向依据运营资料，优先于视觉稿中的示例数字。站内步行及区间时间含估算值，临时调度、排队和现场延误可能改变实际结果。
 
 ## 打开工程与安装
 
@@ -29,7 +30,7 @@ open MetroOffline.xcodeproj
 
 ### 在模拟器使用本地构建包
 
-本次交付的 `dist/MetroOffline-Simulator.zip` 使用本地 ad hoc 签名，可直接在 iOS 模拟器运行，校验和见[本次验证摘要](Verification/Rework/results.txt)。在仓库根目录填写已启动的模拟器 UDID，执行以下命令。压缩包是本地交付物。新克隆仓库时可在 Xcode 直接运行，或按下面的 Release 构建命令重建。
+按下方构建命令生成的 `dist/MetroOffline-Simulator.zip` 使用本地 ad hoc 签名，可直接在 iOS 模拟器运行。在仓库根目录填写已启动的模拟器 UDID，执行以下命令。压缩包是本地交付物。新克隆仓库时可在 Xcode 直接运行，或按下面的 Release 构建命令重建。
 
 ```bash
 xcrun simctl list devices booted
@@ -102,6 +103,7 @@ Duo 的角度驱动只在 Mac 上运行。用 Node 24、npm 和完整 Xcode 编�
 ```bash
 Scripts/setup_duo.sh
 python3 Scripts/simulator_checks.py "$DUO" .audit/outer testOuter testFoldContinuity testScrollRestoration testSheetAndZoom --pose outer
+python3 Scripts/simulator_checks.py "$DUO" .audit/portrait testRailway testMeetup testSheetAndZoom testAdvisory testNoticeArchive --pose portrait
 python3 Scripts/simulator_checks.py "$DUO" .audit/pickers testMeetupLinePicker testMeetupMapPicker testMeetupStationAssignment testNestedPickerDetails --pose expanded
 python3 Scripts/simulator_checks.py "$DUO" .audit/open testRailway testConfidence --pose expanded --configuration Release
 python3 Scripts/simulator_checks.py "$DUO" .audit/table testPortraitStation testStation --pose tabletop
@@ -128,7 +130,7 @@ Scripts/release_checks.sh .audit/rebuild
 
 重建测试比较 SQLite 逻辑内容，并独立验证随包文件的 SHA-256。不同 SQLite 版本可能生成不同的数据库文件头，不能用重建后的文件搭配原始签名。
 
-### 抓取、审校、生成候选
+### 抓取、自动分级和生成候选
 
 ```bash
 mkdir -p dist
@@ -139,7 +141,7 @@ Scripts/release_checks.sh dist
 
 - `sources.py` 通过 HTTPS 采集上游，原始缓存放在 `DataPipeline/cache`。开发时可加 `--cache` 重用已有响应，缺失的文件仍会补抓。完全离线复验直接用已提交快照。两台 Overpass 实例均不可用时，仅当官方线路、站名、站码集合与已审快照完全一致才可复用原 WGS-84 坐标，保留其采集日期。任何新站都需要完整的新坐标。时刻表不可用、表结构变化或缺少可信依据时须先修复采集，保留原健康包。
 - `candidate.py` 计算内容指纹，排除仅版本和抓取日期变化。已有发布时，下载上一版 `network.json` 为 `prior/network.json`，在上述候选命令后加 `--previous prior/network.json`。新版本取上海本地日期序号、内置版本加一、上一发布版本加一的最大值。只有首发、实质变化、基线超前或显式 `--force` 才请求发布。强制发版仍须通过所有校验。
-- 公告有新增或正文摘要变化时，先查看官网原文，对照快照 `notices`，把经核实的时段、站点、运营影响录入配置，更新 `reviewed_notices`，同时补上日期回归测试。磁浮图变更须重新核对时刻及图像摘要。禁止只更新摘要跳过审阅。官方两张可比表冲突会阻止发布，OpenMetro 与已核对官方时刻的差异在 `operator_overrides` 输出。
+- 公告的新增和修改会进入业务指纹，无需逐篇放行。磁浮图片摘要发生变化时记录警告，沿用已核验的参数。官方两张可比表冲突会阻止发布，OpenMetro 与官方时刻的差异在 `operator_overrides` 输出。
 - 确认所有黄金案例与运营方一致后再签名。`Scripts/release_checks.sh` 设置 `METRO_CANDIDATE`，让路径、约见、站线、图约束和性能测试实际读取新库。测试若反映真实运营变化，应附证据更新预期，并同步 [数据审计](DATA_AUDIT.md)。旧客户端继续使用原包，直到获得更高版本的有效签名包。
 
 ### Ed25519 密钥和轮换
@@ -180,23 +182,34 @@ METRO_RELEASE_DIRECTORY="$PWD/dist" swift test -c release --no-parallel --filter
 
 ### GitHub Actions 自动更新
 
-> [!WARNING]
-> **新公告会主动熔断发版。** [官网运营公告目录 `/yygg/index.htm`](https://service.shmetro.com/yygg/index.htm) 出现未核阅的新编号或正文摘要变化时，`audit_sources` 会在生成候选库时抛出 `Review announcement`，签名和发布均不会执行。这样可防止临时停运、封站或跳站静默影响末班车计算。`force` 只跳过“内容是否变化”的判断，无法绕开公告审核。
->
-> 1. **核对原文。** 按失败日志中的编号打开官网公告，结合标题和附件确认生效日期、运营日归属、首尾时刻、线路、方向、涉及站点及恢复条件。对照新采集快照的 `notices[编号]`，确认摘要对应本次审核的正文。
-> 2. **记录影响并补测试。** 将可量化的限制写入 [日历与运营规则](DataPipeline/Overrides/cn-shanghai-calendar.json) 的 `notices`，保留来源编号，测试生效前、限制内和恢复后三个边界。无运营影响的公告在审计记录中说明原因。影响未厘清时保持阻断，切勿只复制摘要。
-> 3. **核验后放行。** 把已审正文的 SHA-256 填入 [城市配置](DataPipeline/Overrides/cn-shanghai.json) 的 `reviewed_notices`，使用本次快照重跑候选构建、`Scripts/release_checks.sh` 和基线测试。审阅规则、测试与证据，一起合入默认分支，重新运行工作流。检查签名包的安装验收和 Release 版本。
+[运营公告目录](https://service.shmetro.com/yygg/index.htm) 每次采集都会进入[自动分级](DataPipeline/notices.py)。[日历覆写](DataPipeline/Overrides/cn-shanghai-calendar.json) 中已有的编号优先，同一编号可有多条精确规则。新公告无需人工修改 JSON。
+
+| 级别 | 判定 | App 行为 |
+| --- | --- | --- |
+| 1 · 明确限制 | 日期、时段、实际站线和动作均可确定 | `closed`、`skip`、`early_end` 约束相关站点的上下车与候车。 |
+| 2 · 运营提醒 | 命中风险词，范围或时间仍有歧义，或细节在图片里 | `advisory` 只在所选路线或双人行程匹配时显示。排序、候车上界和返程时限保持不变。 |
+| 3 · 普通资讯 | 没有运营风险词 | `info` 按原文归档，用户可在设置中浏览。 |
+
+主表采集失败、换乘时刻冲突、图不连通、时刻倒挂或黄金用例失败仍会阻止发布。签名和生产安装器校验通过后才创建 Release。
 
 #### 初次配置与日常发布
 
-1. 在自己管理的 GitHub 仓库中启用 Actions，把 [数据工作流](.github/workflows/data-pipeline.yml) 放到默认分支。仓库或组织策略需允许工作流持有 `contents: write` 以创建 Release。不要给来自不受信任分支的构建暴露签名密钥。
-2. 在 Settings → Secrets and variables → Actions 添加 `METRO_SIGNING_KEY`，值为当前信任根对应的单行私钥。已配置 GitHub CLI 且确认目标仓库后，也可使用 `gh secret set METRO_SIGNING_KEY --repo "$OWNER/$REPO" < .keys/data.key`。参阅 [GitHub Actions 密钥](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)。
+1. [数据工作流](https://github.com/fakedestinyck/MetroOffline/actions/workflows/data-pipeline.yml) 使用默认分支 `main` 上的 [data-pipeline.yml](.github/workflows/data-pipeline.yml)。仓库或组织策略需允许工作流持有 `contents: write` 以创建 Release。不要给来自不受信任分支的构建暴露签名密钥。
+2. `METRO_SIGNING_KEY` 来自仓库 Settings → Secrets and variables → Actions，值须与当前信任根匹配。参阅 [GitHub Actions 密钥](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)。
 3. 工作流使用 [GitHub 官方 Xcode 27 运行镜像](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)、Xcode 27.2 和 Python 3.12。先手动 Run workflow，选择默认分支。定时为每周二、五 19:17 UTC，即上海时间每周三、六 03:17。定时任务可能排队，详见 [GitHub 工作流事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
 4. 检查基线测试、上游采集、候选指纹、对新库的回归、签名、安装检查和 [Release 发布](https://cli.github.com/manual/gh_release_create) 各步骤。仅在签名步骤注入私钥。标签为 `data-cn-shanghai-<版本>`，附件含 `manifest.json`、`cn-shanghai.metro`、`network.json` 和 `cn-shanghai.json.gz`。后两项供运维审计与比较，App 只取前两项。该工作流将数据 Release 设为 latest，若仓库还发布其他产品，推荐给数据单独维护发布源。
-5. 在设置的「HTTPS 镜像目录」中每行填一个可公开读取的地址。可以把本地网络更易访问的 `https://data.example.org/metro/cn-shanghai` 放在首行，把 `https://github.com/OWNER/REPO/releases/latest/download` 放在下一行。填写目录，省略文件名、账号、查询参数和片段。手动检查和启动检查会依次尝试，遇到超时、旧清单、签名或文件校验失败会继续检查下一项。第一个通过完整校验的更高版本安装后即停止。私有 Release 不能靠 App 登录访问。镜像按城市分目录，上传已验证的 `<city_id>.metro` 后再切换清单，最好对完整目录原子切换。两个文件版本不一致时客户端拒绝安装，仍可使用旧图。
+5. `mirror.cn-shanghai` 从未设置时使用 `https://github.com/fakedestinyck/MetroOffline/releases/latest/download`。保存空字符串会保持为空，重启也不会自动填回。其他城市初始为空。「启动时自动检查更新」默认关闭。每行可填一个公开可读的 HTTPS 目录。填写目录，省略文件名、账号、查询参数和片段。手动检查和启动检查会依次尝试，遇到超时、旧清单、签名或文件校验失败会继续检查下一项。第一个通过完整校验的更高版本安装后即停止。私有 Release 不能靠 App 登录访问。镜像按城市分目录，上传已验证的 `<city_id>.metro` 后再切换清单，最好对完整目录原子切换。两个文件版本不一致时客户端拒绝安装，仍可使用旧图。
 6. 若设备无法连镜像，把 `.metro` 放进「文件」，在离线包设置选择「本地导入」。同城必须是更高版本。首次导入其他城市后，在设置中切换。不接受直接导入 SQLite。遇坏包的修复路径为发布已核实、版本更高的包。活动目录损坏时自动回退到最近健康版本或内置库。
 
-本工程交付时仅完成本地发布演练，未向远端写入凭证或发布资产。自托管前按 [数据来源与许可说明](DATA_AUDIT.md) 核实计划分发范围，保留数据来源、署名和适用的许可证。
+首次推送后可在 Actions 的 **Shanghai data pack** 选择 **Run workflow**，或在已认证的 GitHub CLI 中执行以下命令。首发没有上一版指纹，无需 `force`。
+
+```bash
+git push -u origin main
+gh workflow run data-pipeline.yml --repo fakedestinyck/MetroOffline --ref main
+gh run list --repo fakedestinyck/MetroOffline --workflow data-pipeline.yml --limit 1
+```
+
+发布后可核对[最新清单](https://github.com/fakedestinyck/MetroOffline/releases/latest/download/manifest.json)和[上海签名包](https://github.com/fakedestinyck/MetroOffline/releases/latest/download/cn-shanghai.metro)。自托管前按 [数据来源与许可说明](DATA_AUDIT.md) 核实计划分发范围，保留数据来源、署名和适用的许可证。
 
 ## 加入北京、广州、深圳或香港
 

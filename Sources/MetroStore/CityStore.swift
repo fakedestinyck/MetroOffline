@@ -95,10 +95,15 @@ public enum CityStore {
                 calendar[r[1]] = day
             }
             var notices: [ServiceNotice] = []
-            try read("notices", order: "from_date") { r in
-                guard let action = ServiceNotice.Action(rawValue: r[7]) else { throw CityError.invalidGraph }
-                notices.append(ServiceNotice(fromDate: r[1], toDate: r[2], line: r[3], station: r[4],
-                                             start: r[5], end: r[6], action: action, summary: r[8], source: r[9]))
+            try read("notices", order: "from_date DESC,source,line") { r in
+                let line: Int? = r[3], station: Int? = r[4]
+                guard let action = ServiceNotice.Action(rawValue: r[7]),
+                      line.map(lines.indices.contains) ?? !action.restrictsTravel,
+                      station.map(stations.indices.contains) ?? true else { throw CityError.invalidGraph }
+                // Earlier signed v1 packs have no publication metadata.
+                notices.append(ServiceNotice(fromDate: r[1], toDate: r[2], line: line, station: station,
+                                             start: r[5], end: r[6], action: action, summary: r[8], source: r[9],
+                                             title: r["title"], published: r["published"] ?? ""))
             }
             var water: [Waterway] = []
             var points: [CGPoint] = []

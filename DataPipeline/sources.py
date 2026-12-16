@@ -1,4 +1,4 @@
-"""Collect the public Shanghai inputs. Normal builds read the reviewed snapshot offline."""
+"""Collect the public Shanghai inputs. Normal builds read the bundled snapshot offline."""
 import argparse
 import collections
 import gzip
@@ -10,7 +10,9 @@ import subprocess
 import time
 import urllib.parse
 
-from lxml import html
+from lxml import etree, html
+
+from notices import archive
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "cache"
@@ -131,8 +133,9 @@ def timetables(fetch):
     times, exchange = [], set()
     for line in LINES:
         raw = fetch.json(f"times{line}", f"{METROMAP}?func=fltime&line={line}")
-        times.extend(map(clean_time, raw))
         connections = fetch.json(f"exchange{line}", f"{METROMAP}?func=exfltime&line1={line}")
+        require(raw and connections, f"missing first/last table on line {line}")
+        times.extend(map(clean_time, raw))
         exchange.update(tuple(clean_time(r)) for r in connections)
     primary = {tuple(r) for r in times}
     discrepant = sorted(exchange - primary)
@@ -194,16 +197,33 @@ def running_times(fetch, topology):
 def announcements(fetch):
     listing = html.fromstring(fetch.get("notice", BASE + "/yygg/index.htm").decode("utf-8-sig"))
     entries = {}
-    for a in listing.xpath('//a[contains(@href,"/yygg/")]'):
-        link = a.get("href")
-        title = "".join(a.text_content().split())
-        if not title or not re.fullmatch(r"/yygg/\d+\.htm", link):
+    for a in listing.xpath('//a[@href]'):
+        link = urllib.parse.urljoin(BASE + "/yygg/", a.get("href"))
+        if not re.fullmatch(re.escape(BASE) + r"/yygg/\d+\.htm", link):
             continue
         code = Path(link).stem
-        data = fetch.get("bulletin-" + code, BASE + link)
-        doc = html.fromstring(data.decode("utf-8-sig"))
-        body = "".join("".join(p.text_content().split()) for p in doc.xpath('//p'))
-        entries[code] = [title, hashlib.sha256(body.encode()).hexdigest()]
+        title = a.get("title") or a.text_content().strip()
+        if not title or code in entries:
+            continue
+        stamp = a.xpath('string(ancestor::li[1]//*[@class="date"])')
+        try:
+            data = fetch.get("bulletin-" + code, link)
+            doc = html.fromstring(data.decode("utf-8-sig", errors="replace"))
+        except (subprocess.CalledProcessError, etree.ParserError):
+            print(f"::warning::Announcement {code} unavailable. Using its listing.", flush=True)
+            doc = html.fromstring("<body/>")
+        title = doc.xpath('string(//*[@id="ivs_title"])').strip() or title
+        date = re.search(r"\d{4}-\d{2}-\d{2}", doc.xpath('string(//*[@class="rightqi"])') + stamp)
+        article = (doc.xpath('//*[@class="con-news"]') or doc.xpath('//*[@id="ivs_content"]')
+                   or doc.xpath('//article') or [doc])
+        content = article[0]
+        for element in content.xpath('.//script|.//style|.//*[@class="share"]'):
+            element.drop_tree()
+        body = " ".join(content.text_content().split())
+        attachments = content.xpath('.//img/@src|.//a/@href')
+        digest = hashlib.sha256("\n".join([body, *attachments]).encode()).hexdigest()
+        entries[code] = dict(title=" ".join(title.split()), published=date[0].replace("-", "") if date else "",
+                             body=body, source=link, sha256=digest)
     require(entries, "empty announcement list")
     return entries
 
@@ -239,10 +259,16 @@ def collect(fetch):
     require({"06:45-21:40", "07:02-21:42"}.issubset(set(re.findall(r"\d\d:\d\d-\d\d:\d\d", airport.text_content()))),
             "maglev first/last changed")
     maglev = fetch.get("cf.png", BASE + "/skin/timetable/cf-flt.png")
+    stops = collections.defaultdict(set)
+    for line, name, *_ in times:
+        stops[line].add(name)
+    config = json.loads((ROOT / "Overrides/cn-shanghai.json").read_text())
+    stops[42] = {row[0] for row in config["maglev"]}
     data = dict(openmetro=topology, times=times, discrepancies=discrepancies,
                 intervals=intervals_by_line, fixed=fixed, layout=layout, coords=coords,
                 osm_date=osm_date,
-                notices=announcements(fetch), maglev_chart_sha256=hashlib.sha256(maglev).hexdigest(),
+                notices={code: archive(item, stops) for code, item in announcements(fetch).items()},
+                maglev_chart_sha256=hashlib.sha256(maglev).hexdigest(),
                 seconds=running_times(fetch, topology))
     return data
 

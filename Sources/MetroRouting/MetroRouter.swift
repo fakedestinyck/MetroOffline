@@ -54,6 +54,7 @@ public struct MetroRouter: Sendable {
     public let day: ServiceDay
     public let preferences: TravelPreferences
     public let notices: [ServiceNotice]
+    private let warnings: [ServiceNotice]
     let active: [Bool]
     let intervals: [Headways]
     let from, to: CSR<Footpath>
@@ -64,7 +65,11 @@ public struct MetroRouter: Sendable {
         self.graph = graph
         self.day = day
         self.preferences = preferences
-        notices = (graph.notices + additionalNotices).filter { $0.fromDate <= day.key && day.key <= $0.toDate }
+        let dated = (graph.notices + additionalNotices).filter {
+            !day.key.isEmpty && !$0.fromDate.isEmpty && $0.fromDate <= day.key && day.key <= $0.toDate
+        }
+        notices = dated.filter { $0.action.restrictsTravel }
+        warnings = dated.filter { $0.action == .advisory }
         active = graph.patterns.map { $0.operates(on: day.type) && preferences.permits(graph.lines[$0.line].mode) }
         intervals = graph.lines.map { line in
             let rows = graph.frequencies[line.id]
@@ -131,6 +136,18 @@ public struct MetroRouter: Sendable {
 
     public func transfer(from a: Int, to b: Int, arriving: Int, departing: Int, lastTrain: Bool) -> Change? {
         from[slot(a, arriving)].first(where: { $0.target == slot(b, departing) })?.forSearch(lastTrain).change(in: graph)
+    }
+
+    public func advisories(for journeys: [Journey]) -> [ServiceNotice] {
+        var seen = Set<String>()
+        return warnings.filter { notice in
+            journeys.contains { trip in
+                trip.rides.contains { ride in
+                    graph.patterns[ride.pattern].line == notice.line &&
+                    ride.boarding.platform < notice.end && ride.arrival >= notice.start
+                }
+            } && seen.insert(notice.source).inserted
+        }
     }
 
     func affected(_ stop: Int, start: Int, end: Int) -> Bool {
