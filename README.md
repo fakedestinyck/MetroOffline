@@ -1,6 +1,6 @@
 # MetroOffline
 
-上海地铁离线规划工具。首次安装即含验签过的路网，打开后可以查站、看图、规划普通行程、查回家末班车，或者替两个人选约见地点。无需账号。所有行程在设备上计算。上海包已预填 [fakedestinyck/MetroOffline](https://github.com/fakedestinyck/MetroOffline) 的 Release 地址。启动检查默认关闭，点「检查更新」即可查新。
+上海地铁离线规划工具。首次安装即含验签过的路网，打开后可以查站、看图、规划普通行程、查回家末班车，或者替两个人选约见地点。无需账号。所有行程在设备上计算。上海包已预填 [fakedestinyck/MetroOffline](https://github.com/fakedestinyck/MetroOffline) 的 Release 地址。启动检查默认关闭。在「出行与离线设置」的上海离线包中点「检查更新」，可直接安装通过验签的新版数据，无需重装 App。
 
 [Duo 竖屏与公告验收](Verification/Unfolded/README.md) · [选站与班距验收](Verification/Rework/README.md) · [运行截图与逐图验收](Verification/README.md) · [阶段记录及真实案例](PROGRESS.md) · [数据来源和取舍](DATA_AUDIT.md) · [架构](ARCHITECTURE.md) · [算法](ALGORITHM_SPEC.md) · [已修复问题和边界](KNOWN_ISSUES.md)
 
@@ -196,17 +196,32 @@ METRO_RELEASE_DIRECTORY="$PWD/dist" swift test -c release --no-parallel --filter
 
 1. [数据工作流](https://github.com/fakedestinyck/MetroOffline/actions/workflows/data-pipeline.yml) 使用默认分支 `main` 上的 [data-pipeline.yml](.github/workflows/data-pipeline.yml)。仓库或组织策略需允许工作流持有 `contents: write` 以创建 Release。不要给来自不受信任分支的构建暴露签名密钥。
 2. `METRO_SIGNING_KEY` 来自仓库 Settings → Secrets and variables → Actions，值须与当前信任根匹配。参阅 [GitHub Actions 密钥](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)。
-3. 定时任务和默认的 **Run workflow** 在内地 Linux 节点执行单测和实时全量采集。只读的 `collect` 作业通过[同次运行的临时附件](https://docs.github.com/en/actions/tutorials/store-and-share-data)传递快照。云端 `verify-and-publish` 使用 [xcode-27](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)、Xcode 27.2 和 Python 3.12 验证并发布。定时为每周二、五 19:17 UTC，即上海时间每周三、六 03:17。定时任务可能排队，详见 [GitHub 工作流事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
-4. 检查公告测试、上游采集、基线测试、候选指纹、对新库的回归、签名、安装检查和 [Release 发布](https://cli.github.com/manual/gh_release_create) 各步骤。仅在签名步骤注入私钥。标签为 `data-cn-shanghai-<版本>`，附件含 `manifest.json`、`cn-shanghai.metro`、`network.json` 和 `cn-shanghai.json.gz`。后两项供运维审计与比较，App 只取前两项。该工作流将数据 Release 设为 latest，若仓库还发布其他产品，推荐给数据单独维护发布源。
-5. `mirror.cn-shanghai` 从未设置时使用 `https://github.com/fakedestinyck/MetroOffline/releases/latest/download`。保存空字符串会保持为空，重启也不会自动填回。其他城市初始为空。「启动时自动检查更新」默认关闭。每行可填一个公开可读的 HTTPS 目录。填写目录，省略文件名、账号、查询参数和片段。手动检查和启动检查会依次尝试，遇到超时、旧清单、签名或文件校验失败会继续检查下一项。第一个通过完整校验的更高版本安装后即停止。私有 Release 不能靠 App 登录访问。镜像按城市分目录，上传已验证的 `<city_id>.metro` 后再切换清单，最好对完整目录原子切换。两个文件版本不一致时客户端拒绝安装，仍可使用旧图。
-6. 若设备无法连镜像，把 `.metro` 放进「文件」，在离线包设置选择「本地导入」。同城必须是更高版本。首次导入其他城市后，在设置中切换。不接受直接导入 SQLite。遇坏包的修复路径为发布已核实、版本更高的包。活动目录损坏时自动回退到最近健康版本或内置库。
+3. 定时任务和默认的 **Run workflow** 使用实时数据。`collect` 在 `ubuntu-latest` 运行 `python3 DataPipeline/cos_relay.py collect --output cn-shanghai.json.gz`，获取 OpenMetro 和 Overpass 数据，将查询所需的站码和线路顺序写入腾讯云对象存储（COS）。内地节点据此采集上海地铁和机场官网数据并回传 COS。云端合并快照后，通过[同次运行的临时附件](https://docs.github.com/en/actions/tutorials/store-and-share-data)交给发布作业。定时为每周二、五 19:17 UTC，即上海时间每周三、六 03:17。定时任务可能排队，详见 [GitHub 工作流事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。
+4. `verify-and-publish` 在 [xcode-27](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md) 上使用 Xcode 27.2 和 Python 3.12 验证基线、比较指纹、回归测试新库、签名、检查安装并[发布 Release](https://cli.github.com/manual/gh_release_create)。仅在签名步骤注入私钥。标签为 `data-cn-shanghai-<版本>`，附件含 `manifest.json`、`cn-shanghai.metro`、`network.json` 和 `cn-shanghai.json.gz`。后两项供运维审计与比较。该工作流将数据 Release 设为 latest，若仓库还发布其他产品，推荐给数据单独维护发布源。
+5. `sync-cos` 下载最新正式数据 Release，验签后[同步镜像](DataPipeline/cos_publish.py)。先写入并回读核对离线包，再更新清单。若仅镜像同步失败，修复后单独重跑 `sync-cos`，已发布的版本仍可通过 GitHub 获取。
 
-#### 内地采集节点与维护
+#### COS 与内地采集节点
 
-- 在隔离的、[受支持的 Linux 环境](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)中配置 Git、curl、tar、Python 3.11 或更新版本、venv 和 pip。按仓库 **Settings → Actions → Runners** 的说明核对安装包 SHA-256，用无提权权限的专用账号注册，保留默认标签并添加 `cn`。通过 [svc.sh](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/configure-the-application) 安装并启动服务，检查开机自启、日志中的 `Listening for Jobs` 和 GitHub 上的 `Idle` 状态。
-- 公开仓库要[隔离自托管节点](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners)。仅允许可信默认分支的定时和手动作业使用它，禁止运行外部 PR 代码或挂载宿主 Docker 套接字。签名密钥只供云端签名步骤使用。
-- 节点在 `$HOME/.venvs/metrooffline` 复用虚拟环境，依赖由 `DataPipeline/requirements.txt` 锁定。检查 GitHub Actions、GitHub Contents API 和 Python 包源的连通性。使用代理时在 Runner 的 `.env` 中将本机、`shmetro.com`、`shairport.com` 及其子域加入 `NO_PROXY`，重启服务。采集器对这两个域名及其子域显式直连。
-- 节点维护时，若已有运行在等待离线节点，先取消该次运行，避免应急任务排队。在默认分支手动勾选 `use_bundled_snapshot`，云端直接使用[内置快照](DataPipeline/Snapshots/cn-shanghai.json.gz)，仍执行测试、指纹比较和签名校验。快照可能早于线上数据，发布前应核对时效。`force` 只控制指纹未变时是否发版。采集失败不会自动回退。
+存储桶保持私有。云端和内地节点各用一个独立的腾讯云访问管理（CAM）子账号，按下表限定到具体对象。仅最后两项设为 `public-read`，允许 App 匿名读取。
+
+| COS 对象 | 云端权限 | 内地节点权限 |
+| --- | --- | --- |
+| `metrooffline/relay/request.json` | `PutObject`、`DeleteObject` | `GetObject` |
+| `metrooffline/relay/response.json.gz` | `GetObject`、`DeleteObject` | `PutObject` |
+| `metrooffline/shanghai/cn-shanghai.metro` | `GetObject`、`PutObject`、`PutObjectACL` | 无需授权 |
+| `metrooffline/shanghai/manifest.json` | `GetObject`、`PutObject`、`PutObjectACL` | 无需授权 |
+
+- 两端的 `METRO_COS` 均为 JSON 对象。`bucket` 填含 APPID 的完整桶名，`region` 填地域标识，`id` 和 `key` 分别填本端的 SecretId 和 SecretKey。云端存入同名 GitHub Actions Secret，内地节点用受限环境文件注入容器。真实配置不入库、不输出到日志。轮换时先替换对应端的密钥，验证一次完整采集和同步后再撤销旧密钥。
+- 内地节点以普通用户运行 Python 容器，部署同一版本的 `DataPipeline/cos_relay.py`、`sources.py`、`notices.py`，安装 curl，并按[依赖清单](DataPipeline/requirements.txt)安装 `lxml`、`cos-python-sdk-v5`，确保 `DataPipeline/cache` 可写。启用 systemd 定时器，每分钟从项目根目录执行一次 `python3 DataPipeline/cos_relay.py worker`。节点只需连接 COS、上海地铁和上海机场官网，无需连接 GitHub 或持有签名密钥。
+- [采集器](DataPipeline/cos_relay.py)只处理有效期内的请求。云端只接受本次请求的结果，结束时清理两份中转文件。超时先检查定时器、节点时钟、对象权限及官网直连。维护时可在默认分支手动勾选 `use_bundled_snapshot` 跳过实时采集，直接使用[内置快照](DataPipeline/Snapshots/cn-shanghai.json.gz)。快照可能早于线上数据，发布前应核对时效。`force` 只控制指纹未变时是否发版。采集失败不会自动回退。
+
+#### App 更新地址
+
+在「出行与离线设置」→「上海离线包」的「HTTPS 镜像目录」中，每行填写一个公开可读的 HTTPS 目录。第一行填 COS 中 `metrooffline/shanghai/` 的完整公开目录地址，第二行保留 `https://github.com/fakedestinyck/MetroOffline/releases/latest/download` 备用。省略文件名、账号、查询参数和片段。从未设置镜像时，上海默认使用 GitHub，其他城市为空。手动清空地址后重启不会自动填回。
+
+「启动时自动检查更新」默认关闭。手动或启动检查会按顺序尝试镜像，遇到超时、旧清单、签名或文件校验失败会继续检查下一项，安装第一个通过完整校验的更高版本后即停止。若无法连接镜像，把 `.metro` 放进「文件」，在离线包设置选择「本地导入」。首次导入其他城市后，在设置中切换。不接受直接导入 SQLite。遇坏包须发布已核实、版本更高的包。活动目录损坏时自动回退到最近健康版本或内置库。
+
+#### 首次运行
 
 首次推送后可在 Actions 的 **Shanghai data pack** 选择 **Run workflow**，或在已认证的 GitHub CLI 中执行以下命令。首发没有上一版指纹，无需 `force`。
 

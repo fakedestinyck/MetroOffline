@@ -24,8 +24,8 @@ jobs:
     if: >-
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
       (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.use_bundled_snapshot))
-    runs-on: [self-hosted, linux, cn]
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,15 +33,17 @@ jobs:
           sparse-checkout: |
             DataPipeline
             App/Resources
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - name: Verify timetables and automatic notice classification
         run: |
-          python3 -m venv "$HOME/.venvs/metrooffline"
-          source "$HOME/.venvs/metrooffline/bin/activate"
           python3 -m pip install -r DataPipeline/requirements.txt
           python3 -m unittest discover -s DataPipeline/Tests -v
-      - name: Collect independent sources
-        run: |
-          "$HOME/.venvs/metrooffline/bin/python3" DataPipeline/sources.py --output cn-shanghai.json.gz
+      - name: Collect Shanghai and international sources through the COS relay
+        env:
+          METRO_COS: ${{ secrets.METRO_COS }}
+        run: python3 DataPipeline/cos_relay.py collect --output cn-shanghai.json.gz
       - uses: actions/upload-artifact@v7
         with:
           name: shanghai-sources
@@ -86,11 +88,14 @@ jobs:
           swift test -c release --no-parallel
       - name: Compare against last published network
         id: candidate
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           FORCE: ${{ inputs.force }}
         run: |
-          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("data-cn-shanghai-"))][0].tagName // ""')
+          previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -rs '[.[][] | select(.draft == false and .prerelease == false) | .tag_name |
+              select(test("^data-cn-shanghai-[0-9]+$"))] | max_by(split("-")[-1] | tonumber) // empty')
           args=()
           if [[ -n "$previous" ]]; then
             mkdir -p prior
@@ -121,3 +126,39 @@ jobs:
           gh release create "data-cn-shanghai-$VERSION" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" --latest \
             --title "Shanghai $VERSION" --notes "MetroOffline Shanghai · OpenMetro (MPL 2.0) · 上海申通地铁集团 · © OpenStreetMap contributors (ODbL) · RailMapGen. See DATA_AUDIT.md." \
             dist/manifest.json dist/cn-shanghai.metro dist/network.json dist/cn-shanghai.json.gz
+
+  sync-cos:
+    needs: verify-and-publish
+    if: >-
+      !cancelled() && needs.verify-and-publish.result == 'success'
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Download the newest published Shanghai pack
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -rs '[.[][] | select(.draft == false and .prerelease == false) | .tag_name |
+              select(test("^data-cn-shanghai-[0-9]+$"))] | max_by(split("-")[-1] | tonumber) // empty')
+          test -n "$tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern manifest.json --pattern cn-shanghai.metro
+          jq -e --arg tag "$tag" '.cityID == "cn-shanghai" and "data-cn-shanghai-\(.version)" == $tag' dist/manifest.json
+      - name: Verify the mirror pack with the production updater
+        run: |
+          python3 -m pip install -r DataPipeline/requirements.txt
+          METRO_MIRROR_DIRECTORY="$PWD/dist" swift test -c release --no-parallel --filter StorageTests.mirrorDelivery
+      - name: Sync the verified pack to COS
+        env:
+          METRO_COS: ${{ secrets.METRO_COS }}
+        run: python3 DataPipeline/cos_publish.py dist

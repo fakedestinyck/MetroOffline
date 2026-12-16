@@ -106,6 +106,20 @@ import Testing
         #expect(try Data(contentsOf: active.file) == Data(contentsOf: folder.appending(path: "city_" + manifest.cityID + ".sqlite")))
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["METRO_MIRROR_DIRECTORY"] != nil))
+    func mirrorDelivery() async throws {
+        let tmp = try TestDirectory()
+        let directory = URL(filePath: try #require(ProcessInfo.processInfo.environment["METRO_MIRROR_DIRECTORY"]))
+        let header = try Data(contentsOf: directory.appending(path: "manifest.json"))
+        let manifest = try JSONDecoder().decode(Manifest.self, from: header)
+        let archive = try Data(contentsOf: directory.appending(path: "cn-shanghai.metro"))
+        let keys = try String(contentsOf: resources.appending(path: "trust.txt"), encoding: .utf8)
+        let installer = try PackManager(directory: tmp.url, baseline: tmp.url, publicKeys: keys)
+        let installed = try await installer.install(archive, expected: manifest)
+        #expect(installed.graph.cityID == "cn-shanghai")
+        #expect(installed.graph.version >= (try shanghai.get()).version)
+    }
+
     @Test func rejectTampering() async throws {
         let tmp = try TestDirectory()
         let current = try await tmp.manager.load(city: "cn-shanghai")

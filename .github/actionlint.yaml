@@ -1,4 +1,4 @@
 # GitHub-hosted runner introduced after actionlint 1.7.12.
 # https://github.com/actions/runner-images#available-images
 self-hosted-runner:
-  labels: [xcode-27, cn]
+  labels: [xcode-27]

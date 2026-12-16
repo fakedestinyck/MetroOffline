@@ -1,2 +1,3 @@
+cos-python-sdk-v5==1.9.47
 lxml==6.0.2
 pypinyin==0.55.0

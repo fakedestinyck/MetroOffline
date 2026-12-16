@@ -148,16 +148,25 @@ def timetables(fetch):
     return times, discrepant
 
 
-def running_times(fetch, topology):
-    """Extract directed seconds from contiguous runs of line stops in public plans."""
+def planner_request(topology):
+    """Send just the station codes needed for the operator's planner."""
     stops = {s["id"]: s["source_id"] for s in topology["stops"]}
     edges = {(stops[r["from_stop_id"]], stops[r["to_stop_id"]]) for r in topology["segments"]}
-    needed = edges | {(b, a) for a, b in edges}
     loops = {r["id"] for r in topology["lines"] if r["loop"]}
+    paths = []
     for pattern in topology["patterns"]:
+        ids = [stops[k] for k in pattern["stop_ids"]]
+        paths.append(ids)
         if pattern["line_id"] in loops:
-            a, b = (stops[pattern["stop_ids"][i]] for i in (0, -1))
-            needed.update({(a, b), (b, a)})
+            edges.add((ids[0], ids[-1]))
+    pairs = {(min(a, b), max(a, b)) for a, b in edges}
+    return dict(edges=[list(pair) for pair in sorted(pairs)], paths=paths)
+
+
+def running_times(fetch, plan):
+    """Extract directed seconds from contiguous runs of line stops in public plans."""
+    needed = {(a, b) for a, b in plan["edges"]}
+    needed |= {(b, a) for a, b in needed}
     seconds, queries = {}, set()
 
     def sample(a, b):
@@ -178,10 +187,9 @@ def running_times(fetch, topology):
                     key = u + "-" + v
                     seconds[key] = max(seconds.get(key, 0), end - start)
 
-    for pattern in topology["patterns"]:
-        ids = [stops[k] for k in pattern["stop_ids"]]
+    for index, ids in enumerate(plan["paths"], 1):
         if (ids[-1], ids[0]) in needed:
-            ids.append(ids[0])
+            ids = ids + [ids[0]]
         for direction in [ids, ids[::-1]]:
             for start in range(0, len(direction) - 1, 12):
                 chunk = direction[start:start + 13]
@@ -192,7 +200,7 @@ def running_times(fetch, topology):
                     part = chunk[i:i+5]
                     if any(a + "-" + b not in seconds for a, b in zip(part, part[1:])):
                         sample(part[0], part[-1])
-        print(pattern["id"], len(seconds), "directed times", flush=True)
+        print("Pattern", index, len(seconds), "directed times", flush=True)
     for a, b in sorted(needed):
         if a + "-" + b not in seconds:
             sample(a, b)
@@ -251,32 +259,62 @@ def osm_stations(fetch):
     return None
 
 
-def collect(fetch):
+def openmetro(fetch):
     topology = {}
     for layer in ["stations", "stops", "patterns", "lines", "segments", "transfers", "timetables"]:
         data = fetch.json(layer + ".json", f"{OPENMETRO}/{layer}.json?ref=main")
         require(data["network_id"] == "cn-shanghai", f"wrong network in {layer}")
         topology[layer] = data["records"]
+    return topology
+
+
+def domestic(fetch, plan):
+    """Only accept bounded station-code lists from the relay, never URLs or cache keys."""
+    require(isinstance(plan, dict) and set(plan) == {"edges", "paths"}, "invalid planner request")
+    codes = set()
+    for key, count, length in [("edges", 1024, 2), ("paths", 64, 64)]:
+        rows = plan[key]
+        require(isinstance(rows, list) and 0 < len(rows) <= count, f"invalid planner {key}")
+        for row in rows:
+            require(isinstance(row, list) and 2 <= len(row) <= length, f"invalid planner {key}")
+            for code in row:
+                require(isinstance(code, str) and re.fullmatch("[0-9]{4}", code), "invalid station code")
+                codes.add(code)
     times, discrepancies = timetables(fetch)
+    require(codes <= {r[2] for r in times}, "unknown planner station")
     intervals_by_line, fixed = intervals(fetch.get("official.html", BASE + "/hcskb/index.htm"))
-    features = osm_stations(fetch)
-    layout, coords, osm_date = geometry(fetch.json("positions", METROMAP), features, times)
+    positions = fetch.json("positions", METROMAP)
     airport = html.fromstring(fetch.get("magairport", "https://www.shairport.com/cxf/index.html").decode("utf-8"))
     require({"06:45-21:40", "07:02-21:42"}.issubset(set(re.findall(r"\d\d:\d\d-\d\d:\d\d", airport.text_content()))),
             "maglev first/last changed")
     maglev = fetch.get("cf.png", BASE + "/skin/timetable/cf-flt.png")
+    return dict(times=times, discrepancies=discrepancies, intervals=intervals_by_line, fixed=fixed,
+                positions=positions, notices=announcements(fetch), maglev_chart_sha256=hashlib.sha256(maglev).hexdigest(),
+                seconds=running_times(fetch, plan))
+
+
+def merge(topology, features, domestic_data):
+    times = domestic_data["times"]
+    layout, coords, osm_date = geometry(domestic_data["positions"], features, times)
     stops = collections.defaultdict(set)
     for line, name, *_ in times:
         stops[line].add(name)
     config = json.loads((ROOT / "Overrides/cn-shanghai.json").read_text())
     stops[42] = {row[0] for row in config["maglev"]}
-    data = dict(openmetro=topology, times=times, discrepancies=discrepancies,
-                intervals=intervals_by_line, fixed=fixed, layout=layout, coords=coords,
-                osm_date=osm_date,
-                notices={code: archive(item, stops) for code, item in announcements(fetch).items()},
-                maglev_chart_sha256=hashlib.sha256(maglev).hexdigest(),
-                seconds=running_times(fetch, topology))
-    return data
+    notices = {}
+    for code, item in domestic_data["notices"].items():
+        require(set(item) == {"title", "published", "body", "source", "sha256"} and
+                code.isdecimal() and item["source"] == f"{BASE}/yygg/{code}.htm", "invalid relayed notice")
+        notices[code] = archive(item, stops)
+    return dict(openmetro=topology, times=times, discrepancies=domestic_data["discrepancies"],
+                intervals=domestic_data["intervals"], fixed=domestic_data["fixed"], layout=layout, coords=coords,
+                osm_date=osm_date, notices=notices,
+                maglev_chart_sha256=domestic_data["maglev_chart_sha256"], seconds=domestic_data["seconds"])
+
+
+def collect(fetch):
+    topology = openmetro(fetch)
+    return merge(topology, osm_stations(fetch), domestic(fetch, planner_request(topology)))
 
 
 if __name__ == "__main__":
