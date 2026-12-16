@@ -35,7 +35,7 @@ flowchart TD
     Sign -.->|内置库、静态镜像或本地归档| Update
 ```
 
-[构建管线](DataPipeline/build.py) 在开发机或 CI 上处理上游差异、人工覆写、时刻单调性、换乘完整性和全网连通性。本地和 [GitHub Actions](.github/workflows/data-pipeline.yml) 使用同一套输入和校验规则。自动发布还要让优化构建读取候选库，重跑黄金用例。采集失败、关键时刻冲突、图不连通或回归失败会在签名前终止发布。新公告和正文变化会更新内容指纹，无需修改人工白名单。磁浮图像哈希变化只写警告，继续使用已核验的磁浮参数。
+[构建管线](DataPipeline/build.py) 在开发机或 CI 上处理上游差异、人工覆写、时刻单调性、换乘完整性和全网连通性。本地和 [GitHub Actions](.github/workflows/data-pipeline.yml) 使用同一套输入和校验规则。Linux 采集作业只有仓库读取权限。成功后，macOS 发布作业从同一次运行下载快照，让优化构建读取候选库，重跑黄金用例。采集失败、关键时刻冲突、图不连通或回归失败会在签名前终止发布。新公告和正文变化会更新内容指纹，无需修改人工白名单。磁浮图像哈希变化只写警告，继续使用已核验的磁浮参数。
 
 [采集器](DataPipeline/sources.py) 读取目录和详情页，从正文中去掉导航、脚本和分享控件。[分级器](DataPipeline/notices.py) 先分析完整纯文本，再把标题、发布日期、摘要、原文地址、正文与附件链接的 SHA-256 及规范化规则放进快照。编译器按公告编号优先应用[日历覆写](DataPipeline/Overrides/cn-shanghai-calendar.json)，同一编号可保留多个日期和站线组合。该编号离开官网首页后，覆写仍有效。
 

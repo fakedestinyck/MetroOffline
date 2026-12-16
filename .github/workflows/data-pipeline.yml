@@ -13,15 +13,13 @@ concurrency:
   group: data-cn-shanghai
   cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  verify-and-publish:
+  collect:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: xcode-27
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -33,14 +31,39 @@ jobs:
         run: |
           python3 -m pip install -r DataPipeline/requirements.txt
           python3 -m unittest discover -s DataPipeline/Tests -v
+      - name: Collect independent sources
+        run: python3 DataPipeline/sources.py --output cn-shanghai.json.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shanghai-sources
+          path: cn-shanghai.json.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  verify-and-publish:
+    needs: collect
+    runs-on: xcode-27
+    permissions:
+      contents: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v8
+        with:
+          name: shanghai-sources
+          path: dist
       - name: Verify the signed baseline and offline routing
         run: |
           xcodebuild -version
+          python3 -m pip install -r DataPipeline/requirements.txt
           swift test -c release --no-parallel
-      - name: Collect independent sources
-        run: |
-          mkdir -p dist prior
-          python3 DataPipeline/sources.py --output dist/cn-shanghai.json.gz
       - name: Compare against last published network
         id: candidate
         env:
@@ -50,6 +73,7 @@ jobs:
           previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("data-cn-shanghai-"))][0].tagName // ""')
           args=()
           if [[ -n "$previous" ]]; then
+            mkdir -p prior
             gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern network.json --dir prior
             args+=(--previous prior/network.json)
           fi
